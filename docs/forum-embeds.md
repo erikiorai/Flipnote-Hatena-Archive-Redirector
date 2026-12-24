@@ -20,6 +20,9 @@ are left unchanged. Both class and label changes trigger rescanning.
 Only a complete valid tag triggers replacement. DOM ranges remove just that
 tag, preserving adjacent nodes, emoji and formatting. The disclosure contains
 the recovered tag text. Unknown images or smileys are not guessed through.
+Recovered reactions are also displayed as Unicode beside the card header and
+in the iframe's accessible title. Plain tags receive no extra emoji; reactions
+outside the matched tag remain in place. No remote smiley image is copied.
 Inserted smileys and label changes rescan their containing block so existing
 text nodes on either side can complete a tag.
 

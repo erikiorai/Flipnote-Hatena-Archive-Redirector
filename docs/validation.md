@@ -67,6 +67,8 @@ Real **Edge 159.0.4402.78**, via the packaged Chromium build:
   remain untouched. Higher-revision detection does not promote an unsupported match.
   The exact empty `twa-grinning` element reported by the user is covered, along
   with delayed class updates, preserved line breaks and unrelated Twemoji.
+  Recovered reactions appear in the visible header and iframe title; plain
+  tags and tags split only by formatting receive no added reaction.
 
 Real **Firefox 162.0.2**, via the packaged Firefox build:
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.5 — 2026-12-24
+
+- Show reactions recovered from tags beside the forum player header and in the iframe title.
+- Keep plain tags free of added reactions and preserve surrounding emoji in place.
+
 ## 2.2.4 — 2026-12-24
 
 - Recover tags containing Nintendo Life's empty `twa-grinning` elements and `:grinning:` titles.

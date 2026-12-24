@@ -9,7 +9,8 @@
 .fna-card *, .fna-card *::before, .fna-card *::after { box-sizing:border-box; }
 .fna-card [hidden] { display:none !important; }
 .fna-card .fna-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 20px; border-bottom:1px solid var(--fna-line); }
-.fna-card .fna-brand { font-size:11px; font-weight:800; letter-spacing:1.5px; color:var(--fna-accent); }
+.fna-card .fna-brand { display:inline-flex; align-items:center; gap:8px; font-size:11px; font-weight:800; letter-spacing:1.5px; color:var(--fna-accent); }
+.fna-card .fna-reaction { font:20px/1 system-ui,sans-serif; letter-spacing:0; }
 .fna-card .fna-badge { padding:4px 7px; border:1px solid var(--fna-line); border-radius:5px; font:700 9px/1.4 system-ui,sans-serif; letter-spacing:.6px; white-space:nowrap; color:var(--fna-muted); }
 .fna-card .fna-panel { display:block; padding:24px 24px 22px; background:var(--fna-panel); }
 .fna-card .fna-icon { display:grid; place-items:center; width:34px; height:34px; margin-bottom:15px; border:1px solid var(--fna-line); border-radius:9px; background:var(--fna-paper); color:var(--fna-accent); font:600 22px/1 system-ui,sans-serif; }

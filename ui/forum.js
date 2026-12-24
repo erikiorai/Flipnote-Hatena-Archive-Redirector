@@ -28,12 +28,20 @@
     return node;
   }
 
-  function embed(fsid, filename, token) {
+  function embed(fsid, filename, token, reaction = '') {
     const box = element('span', 'fna-card');
     box.dataset.flipnoteArchive = '';
     box.dataset.state = 'loading';
     const header = element('span', 'fna-header');
-    header.append(element('span', 'fna-brand', 'FLIPNOTE ARCHIVE'));
+    const brand = element('span', 'fna-brand', 'FLIPNOTE ARCHIVE');
+    if (reaction) {
+      const face = element('span', 'fna-reaction', reaction);
+      face.title = 'Reaction from the original forum tag';
+      face.setAttribute('role', 'img');
+      face.setAttribute('aria-label', 'Reaction from the original forum tag');
+      brand.append(face);
+    }
+    header.append(brand);
     const badge = element('span', 'fna-badge', 'CHECKING');
     header.append(badge);
     const panel = element('span', 'fna-panel');
@@ -43,7 +51,7 @@
     const message = element('span', 'fna-message', 'Checking the archive link. Your original tag is saved below.');
     panel.append(icon, heading, message);
     const frame = element('iframe', 'fna-player');
-    frame.title = `Flipnote Archive: ${filename}`;
+    frame.title = `${reaction ? reaction + ' ' : ''}Flipnote Archive: ${filename}`;
     frame.width = '512';
     frame.height = '429';
     frame.setAttribute('scrolling', 'no');
@@ -161,7 +169,15 @@
         const range = document.createRange();
         position(range, true, first, match.index - first.start);
         position(range, false, last, end - last.start);
-        replacements.push({ range, match });
+        const reaction = segments.filter(segment => segment.atomic && segment.start >= match.index && segment.end <= end)
+          .map(segment => {
+            if (segment.node.nodeType === Node.TEXT_NODE)
+              return segment.node.nodeValue.slice(segment.sourceStart, segment.sourceEnd);
+            const labels = [segment.node.textContent, segment.node.getAttribute('alt'),
+              segment.node.getAttribute('title'), segment.node.getAttribute('aria-label')];
+            return labels.find(label => label && grin.test(label.trim()))?.trim() ?? '😀';
+          }).join(' ');
+        replacements.push({ range, match, reaction });
       }
       segments = [];
       length = 0;
@@ -191,9 +207,9 @@
     walk(root);
     flush();
     // Replace from the end so earlier text offsets and adjacent formatting survive.
-    for (const { range, match } of replacements.reverse()) {
+    for (const { range, match, reaction } of replacements.reverse()) {
       range.deleteContents();
-      range.insertNode(embed(match[1].toUpperCase(), match[2].toUpperCase(), match[0]));
+      range.insertNode(embed(match[1].toUpperCase(), match[2].toUpperCase(), match[0], reaction));
     }
   }
   function scanScope(node) {

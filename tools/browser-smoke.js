@@ -99,7 +99,9 @@ try {
     if (page.heading === 'Calculated archive link available') break;
     await wait(100);
   }
-  assert.equal(page.url, base + 'resolver.html#' + historical);
+  // Browsers may upgrade HTTP to HTTPS before the navigation observer sees it.
+  assert.ok([historical, historical.replace(/^http:/, 'https:')]
+    .some(original => page.url === base + 'resolver.html#' + original), page.url);
   assert.equal(page.heading, 'Calculated archive link available');
   assert.equal(page.filename, '00714A_09CEDA85F2B13_001');
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false }, sessionId);
@@ -121,7 +123,8 @@ try {
   }
   assert.equal(page.href, calculatedUrl);
   assert.equal(page.hidden, false);
-  assert.equal(page.url, base + 'resolver.html#' + supplied);
+  assert.ok([supplied, supplied.replace(/^http:/, 'https:')]
+    .some(original => page.url === base + 'resolver.html#' + original), page.url);
   assert.ok(!cdp.requests.includes(calculatedUrl), 'Experimental link must not navigate automatically');
   await cdp.evaluate('document.getElementById("candidate").click()', sessionId);
   for (let attempt = 0; attempt < 60 && !cdp.requests.includes(calculatedUrl); attempt++) await wait(100);
@@ -281,6 +284,15 @@ try {
     breaks:document.querySelectorAll('#smile-twemoji br').length,
     unknown:document.querySelectorAll('#smile-twemoji-other [data-flipnote-archive]').length})`, forumSession);
   assert.deepEqual(twemojiPreserved, {outside:true, prefix:'Im a firin my lazor', breaks:1, unknown:0});
+  const reactionTitles = await cdp.evaluate(`({
+    face:document.querySelector('#smile-twemoji .fna-reaction')?.textContent,
+    title:document.querySelector('#smile-twemoji iframe')?.title,
+    unicode:document.querySelector('#smile-unicode .fna-reaction')?.textContent,
+    plain:document.querySelector('#success .fna-reaction')?.textContent ?? null,
+    formattingOnly:document.querySelector('#smile-format .fna-reaction')?.textContent ?? null
+  })`, forumSession);
+  assert.deepEqual(reactionTitles, {face:'😀', title:'😀 Flipnote Archive: ' + smileyPpm,
+    unicode:'😀', plain:null, formattingOnly:null});
   const preserved = await cdp.evaluate(`({outside:window.preservedSmiley === document.getElementById('outside-smile'),
     before:document.getElementById('before-smile')?.textContent, after:document.getElementById('after-smile')?.textContent,
     trailing:document.getElementById('smile-img').textContent.endsWith(' 😀'),
@@ -330,6 +342,7 @@ try {
     'code/textarea and surrounding forum text preserved', 'compact styled card; responsive light/dark screenshots',
     'smiley image/span/Unicode and inline formatting repair both reported tags',
     'exact empty Twemoji grinning element recovered; class-only rendering updates detected',
+    'recovered reaction shown in card header and iframe title; plain tags have no added reaction',
     'late smiley insertion detected; adjacent emoji/formatting and block boundaries preserved'],
     screenshots: ['resolver-light.png', 'resolver-dark.png', 'forum-card-light.png', 'forum-card-dark.png', 'forum-card-mobile.png'] };
   await writeFile(path.join(root, 'dist/browser-smoke.json'), JSON.stringify(report, null, 2) + '\n');
