@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.2 — 2026-12-24
+
+- Replace legacy Hatena object/embed and Ruffle players on HTTP/HTTPS sites and child frames.
+- Recover literal UFO.create configurations and remove the entire obsolete Flash installer wrapper.
+- Read and validate movie sources and flashvars without executing scripts or fetching SWFs.
+- Preserve unrelated players, ambiguous metadata, neighboring cards and unsupported-revision creator fallbacks.
+- Check framing policy against the actual containing site, with separate availability cache entries per origin.
+- Expand site access for cross-site player detection; keep textual tag scanning limited to Nintendo Life forums.
+- Add unit and Edge/Firefox regressions for native, Ruffle, UFO and child-frame replacements.
+
 ## 2.2.5 — 2026-12-24
 
 - Show reactions recovered from tags beside the forum player header and in the iframe title.

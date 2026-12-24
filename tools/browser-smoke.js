@@ -171,7 +171,8 @@ try {
       globalThis.forumHeadChecks.push(url);
       const status = url.endsWith('mtiuelneick1fo2kjc3wtftcdvac') ? 404
         : url.endsWith('mtiuelneick1fo3301gwsskq0nbn') ? 403 : 200;
-      const headers = status === 403 ? {'X-Frame-Options':'SAMEORIGIN'}
+      const headers = url.endsWith(${JSON.stringify(syntheticEntry().kwzFilename)}) ? {'Content-Security-Policy':'frame-ancestors *'}
+        : status === 403 ? {'X-Frame-Options':'SAMEORIGIN'}
         : status === 200 ? {'X-Frame-Options':'SAMEORIGIN', 'Content-Security-Policy':'frame-ancestors https://www.nintendolife.com:*'} : {};
       return new Response(null, {status, headers});
     };
@@ -332,6 +333,103 @@ try {
     await wait(100);
   }
   assert.equal(lateClassTag, smileyTag);
+  // The exact Ruffle example on Nintendo Life must replace the defunct player.
+  const legacyVars = 'did=5A4B20B059A63958&file=A63958_0962E3EC9F98B_004';
+  const legacyTag = '[flipnote:5A4B20B059A63958:A63958_0962E3EC9F98B_004]';
+  const ufoHtml = `<aside class="object object-flipnote"><span id="flvplayer1" class="swf" style="visibility: visible;"><a href="https://get.adobe.com/flashplayer" rel="nofollow noopener" class="external" title="Get the Flash Player" target="_blank">Get the Flash Player</a> to see this player.</span>
+<script type="text/javascript">
+  var FO = { movie:"https://flipnote.hatena.com/js/flipplayer_s.swf",width:"279",height:"240",majorversion:"7",build:"0",autoplay:"false",allowscriptaccess:"always",allowfullscreen:"true",wmode:"transparent",bgcolor:"#FFFFFF",flashvars:"${legacyVars}" };
+  UFO.create(FO, "flvplayer1");
+</script></aside>`;
+  const ruffleHtml = `<ruffle-object type="application/x-shockwave-flash" data="https://flipnote.hatena.com/js/flipplayer_s.swf" width="279" height="240"><param name="wmode" value="transparent"><param name="bgcolor" value="#FFFFFF"><param name="flashvars" value="${legacyVars.replace('&','&amp;')}"><param name="allowscriptaccess" value="always"><param name="allowfullscreen" value="true"></ruffle-object>`;
+  await cdp.evaluate(`(() => {
+    const holder = document.createElement('div');holder.id='forum-legacy';holder.innerHTML=${JSON.stringify(ruffleHtml)};
+    document.body.prepend(holder);
+  })()`, forumSession);
+  let legacyDetected;
+  for (let attempt=0;attempt<70;attempt++) {
+    legacyDetected = await cdp.evaluate('document.querySelector("#forum-legacy .fna-token")?.textContent', forumSession);
+    if (legacyDetected) break;
+    await wait(100);
+  }
+  assert.equal(legacyDetected,legacyTag);
+  await cdp.evaluate(`(() => {
+    const holder=document.createElement('div');holder.id='forum-ufo';holder.innerHTML=${JSON.stringify(ufoHtml)};
+    const neighbor=document.createElement('span');neighbor.id='ufo-neighbor';neighbor.dataset.flipnoteArchive='';
+    neighbor.textContent='Existing neighboring archive card';window.ufoNeighbor=neighbor;
+    holder.append(neighbor);document.body.prepend(holder);
+  })()`,forumSession);
+  let ufoDetected;
+  for(let attempt=0;attempt<70;attempt++){
+    ufoDetected=await cdp.evaluate('document.querySelector("#forum-ufo .fna-token")?.textContent',forumSession);
+    if(ufoDetected)break;
+    await wait(100);
+  }
+  assert.equal(ufoDetected,legacyTag);
+  assert.deepEqual(await cdp.evaluate(`({installer:!!document.querySelector('#forum-ufo .swf'),
+    wrapper:!!document.querySelector('#forum-ufo aside.object-flipnote'),
+    neighbor:window.ufoNeighbor===document.getElementById('ufo-neighbor')})`,forumSession),
+    {installer:false,wrapper:false,neighbor:true});
+  // Other sites, native Flash fallback, nested embeds, params-only objects and child frames.
+  assert.equal((await cdp.evaluate(`chrome.runtime.sendMessage({type:'import-mappings',database:${JSON.stringify({schemaVersion:1,revision:'synthetic-legacy-test',entries:[syntheticEntry()]})}})`,settingsSession)).ok,true);
+  const blogTarget=await cdp.send('Target.createTarget',{url:'about:blank'});
+  const {sessionId:blogSession}=await cdp.send('Target.attachToTarget',{targetId:blogTarget.targetId,flatten:true});
+  await cdp.send('Page.enable',{},blogSession);
+  await cdp.send('Emulation.setDeviceMetricsOverride',{width:1100,height:9000,deviceScaleFactor:1,mobile:false},blogSession);
+  const oldSource='http://flipnote.hatena.com/js/flipplayer_s.swf';
+  const escapedVars=legacyVars.replace('&','&amp;');
+  const blogHtml=`<html><body><script>window.UFO={create(){}};</script>
+    <div id="ufo">${ufoHtml}</div>
+    <div id="native"><object data="${oldSource}" width="279" height="240"><param name="movie" value="${oldSource}"><param name="FlashVars" value="${escapedVars}"><embed src="${oldSource}" flashvars="${escapedVars}"><p>Please install the Flash Player.</p></object></div>
+    <div id="old-embed"><embed src="//ugomemo.hatena.ne.jp/js/flipplayer.swf?${escapedVars}" width="279" height="240"></div>
+    <div id="old-ruffle">${ruffleHtml}</div>
+    <div id="ruffle-embed"><ruffle-embed src="${oldSource}" flashvars="${escapedVars}"></ruffle-embed></div>
+    <div id="params-only"><object width="279" height="240"><param name="movie" value="${oldSource}"><param name="FlashVars" value="${escapedVars}">Please install Flash.</object></div>
+    <div id="verified-legacy"><object data="${oldSource}"><param name="flashvars" value="did=${SYNTHETIC_FSID}&amp;file=${SYNTHETIC_PPM}"></object></div>
+    <div id="policy-legacy"><embed src="${oldSource}" flashvars="did=53D621301E22CF87&amp;file=22CF87_09096162F6ECE_001" width="279" height="240"></div>
+    <object id="unrelated-player" data="https://games.example/unrelated.swf">Unrelated Flash</object>
+    <div id="bad-legacy"><object data="${oldSource}"><param name="flashvars" value="did=bad&amp;file=bad"></object></div>
+    <p id="offsite-tag">${americanToken}</p>
+    <div id="late-legacy"><ruffle-object data="${oldSource}"><param id="late-vars" name="flashvars" value="did=bad"></ruffle-object></div>
+    <iframe id="legacy-frame" src="https://old-blog.example/entries/child" width="600" height="600"></iframe>
+  </body></html>`;
+  cdp.interceptors.set(blogSession,async({requestId,request})=>{
+    const body=request.url.endsWith('/child') ? `<html><body>${ruffleHtml}</body></html>` : blogHtml;
+    await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/html; charset=utf-8'}],body:Buffer.from(body).toString('base64')},blogSession);
+  });
+  await cdp.send('Fetch.enable',{patterns:[{urlPattern:'https://old-blog.example/*'}]},blogSession);
+  await cdp.send('Page.navigate',{url:'https://old-blog.example/entries/flipnotes'},blogSession);
+  let legacyPage;
+  for(let attempt=0;attempt<150;attempt++){
+    legacyPage=await cdp.evaluate(`({
+      tokens:['native','old-embed','old-ruffle','ruffle-embed','params-only'].map(id=>document.querySelector('#'+id+' .fna-token')?.textContent),
+      verified:document.querySelector('#verified-legacy .fna-card')?.dataset.state,
+      policy:document.querySelector('#policy-legacy .fna-card')?.dataset.state,
+      child:document.getElementById('legacy-frame')?.contentDocument?.querySelector('.fna-token')?.textContent
+      ,ufo:document.querySelector('#ufo .fna-token')?.textContent
+    })`,blogSession);
+    if(legacyPage.tokens.every(Boolean)&&legacyPage.verified==='available'&&legacyPage.policy==='blocked'&&legacyPage.child&&legacyPage.ufo)break;
+    await wait(100);
+  }
+  assert.deepEqual(legacyPage.tokens,Array(5).fill(legacyTag));
+  assert.equal(legacyPage.verified,'available');
+  assert.equal(legacyPage.policy,'blocked');
+  assert.equal(legacyPage.child,legacyTag);
+  assert.equal(legacyPage.ufo,legacyTag);
+  assert.equal(await cdp.evaluate('document.querySelectorAll("#ufo aside.object-flipnote,#ufo .swf").length',blogSession),0);
+  const untouched=await cdp.evaluate(`({unrelated:!!document.getElementById('unrelated-player'),bad:!!document.querySelector('#bad-legacy object'),
+    plain:document.getElementById('offsite-tag').textContent,remainingNative:document.querySelectorAll('#native object,#native embed').length,
+    duplicateCards:document.querySelectorAll('#native .fna-card').length})`,blogSession);
+  assert.deepEqual(untouched,{unrelated:true,bad:true,plain:americanToken,remainingNative:0,duplicateCards:1});
+  await cdp.evaluate(`document.getElementById('late-vars').setAttribute('value',${JSON.stringify(legacyVars)})`,blogSession);
+  let lateLegacy;
+  for(let attempt=0;attempt<70;attempt++){
+    lateLegacy=await cdp.evaluate('document.querySelector("#late-legacy .fna-token")?.textContent',blogSession);
+    if(lateLegacy)break;
+    await wait(100);
+  }
+  assert.equal(lateLegacy,legacyTag);
+  assert.equal((await cdp.evaluate('chrome.runtime.sendMessage({type:"remove-mappings"})',settingsSession)).ok,true);
   assert.ok(!cdp.errors.some(error => error.interceptionError), JSON.stringify(cdp.errors));
   const report = { browser: version.product, checks: ['MV3 service worker loaded', 'all nine static profile regexes accepted; ruleset enabled',
     'historical movie intercepted', 'experimental candidate rendered', 'supplied pair exact calculated link requires click', 'fully encoded Japanese movie intercepted',
@@ -343,7 +441,12 @@ try {
     'smiley image/span/Unicode and inline formatting repair both reported tags',
     'exact empty Twemoji grinning element recovered; class-only rendering updates detected',
     'recovered reaction shown in card header and iframe title; plain tags have no added reaction',
-    'late smiley insertion detected; adjacent emoji/formatting and block boundaries preserved'],
+    'late smiley insertion detected; adjacent emoji/formatting and block boundaries preserved',
+    'exact Ruffle example on Nintendo Life replaced with creator fallback for unsupported revision',
+    'literal UFO.create fallback replaced on Nintendo Life and another site; installer wrapper removed and neighbor preserved',
+    'other-site object/embed/Ruffle and params-only players replaced; nested fallback removed once',
+    'verified legacy mapping loads player; containing-site framing policy and child-frame injection checked',
+    'updated flashvars detected; unrelated SWFs, invalid metadata and offsite plain tags preserved'],
     screenshots: ['resolver-light.png', 'resolver-dark.png', 'forum-card-light.png', 'forum-card-dark.png', 'forum-card-mobile.png'] };
   await writeFile(path.join(root, 'dist/browser-smoke.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));

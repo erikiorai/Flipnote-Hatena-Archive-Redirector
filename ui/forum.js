@@ -1,6 +1,8 @@
 (() => {
   'use strict';
-  if (location.origin !== 'https://www.nintendolife.com' || !location.pathname.startsWith('/forums/')) return;
+  if (!['http:', 'https:'].includes(location.protocol) || location.hostname === 'archive.sudomemo.net') return;
+  const forumPage = window.top === window && location.origin === 'https://www.nintendolife.com'
+    && location.pathname.startsWith('/forums/');
   const api = globalThis.browser ?? globalThis.chrome;
   const origin = 'https://archive.sudomemo.net';
   const pattern = /\[(?:flipnote|ugomemo):([0-9a-f]{16}):([0-9a-f]{6}_[0-9a-f]{13}_\d{3})\]/gi;
@@ -28,7 +30,7 @@
     return node;
   }
 
-  function embed(fsid, filename, token, reaction = '') {
+  function embed(fsid, filename, token, reaction = '', initialResult = null) {
     const box = element('span', 'fna-card');
     box.dataset.flipnoteArchive = '';
     box.dataset.state = 'loading';
@@ -66,7 +68,8 @@
     const creator = link('Creator archive', `${origin}/user/${fsid}@DSi`);
     actions.append(creator);
     const original = element('details', 'fna-original');
-    original.append(element('summary', '', 'Original Flipnote tag'), element('span', 'fna-token', token));
+    original.append(element('summary', '', initialResult ? 'Recovered Flash identifiers' : 'Original Flipnote tag'),
+      element('span', 'fna-token', token));
     box.append(header, panel, frame, status, actions, original);
 
     function showFallback(state, title, explanation) {
@@ -81,7 +84,8 @@
     }
     const load = async () => {
       try {
-        const response = await api.runtime.sendMessage({ type: 'forum-embed', fsid, filename });
+        const response = initialResult ? { ok: true, value: initialResult }
+          : await api.runtime.sendMessage({ type: 'forum-embed', fsid, filename });
         if (!box.isConnected) return;
         if (!response?.ok) throw new Error(response?.error ?? 'Extension unavailable');
         const result = response.value;
@@ -198,7 +202,8 @@
       if (node.matches(excluded)) { flush(); return; }
       const smiley = smileyText(node);
       if (smiley) { append(node, smiley, 0, 0, true); return; }
-      if (['IMG', 'SVG', 'VIDEO', 'AUDIO', 'OBJECT', 'EMBED'].includes(node.tagName.toUpperCase())) { flush(); return; }
+      if (['IMG', 'SVG', 'VIDEO', 'AUDIO', 'OBJECT', 'EMBED', 'RUFFLE-OBJECT', 'RUFFLE-EMBED']
+        .includes(node.tagName.toUpperCase())) { flush(); return; }
       const boundary = blockTags.has(node.tagName);
       if (boundary) flush();
       node.childNodes.forEach(walk);
@@ -217,14 +222,95 @@
     if (!element || element.closest(excluded)) return null;
     return element.closest(scopes) ?? element.parentElement;
   }
-  scan(document.body);
+  const legacySelector = 'object,embed,ruffle-object,ruffle-embed,aside.object-flipnote';
+  const legacySeen = new WeakMap();
+  function legacySettings(node) {
+    const sources = [], flashvars = [];
+    const attributes = candidate => {
+      for (const name of ['data', 'src']) if (candidate.getAttribute(name)) sources.push(candidate.getAttribute(name));
+      if (candidate.getAttribute('flashvars')) flashvars.push(candidate.getAttribute('flashvars'));
+    };
+    attributes(node);
+    for (const child of node.children) {
+      if (child.tagName === 'PARAM') {
+        const name = child.getAttribute('name')?.toLowerCase();
+        if (name === 'movie') sources.push(child.getAttribute('value') ?? '');
+        if (name === 'flashvars') flashvars.push(child.getAttribute('value') ?? '');
+      } else if (child.matches('embed,ruffle-embed')) attributes(child);
+    }
+    return { sources, flashvars };
+  }
+  function hasHatenaSource(settings) {
+    return settings.sources.length <= 8 && settings.flashvars.length <= 8 && settings.sources.some(source => {
+      try {
+        if (source.length > 4096) return false;
+        const url = new URL(source, document.baseURI);
+        return ['http:', 'https:'].includes(url.protocol)
+          && ['flipnote.hatena.com', 'ugomemo.hatena.ne.jp'].includes(url.hostname)
+          && !url.username && !url.password && !url.port
+          && /^\/js\/flipplayer(?:_[a-z0-9]+)?\.swf$/i.test(url.pathname);
+      } catch { return false; }
+    });
+  }
+  function scanLegacy(root) {
+    if (root?.nodeType !== Node.ELEMENT_NODE || !root.isConnected || root.closest(excluded)) return;
+    const candidates = [...(root.matches(legacySelector) ? [root] : []), ...root.querySelectorAll(legacySelector)];
+    for (const node of candidates) {
+      if (node.closest(excluded)) continue;
+      const ufo = node.matches('aside.object-flipnote');
+      const settings = ufo ? {
+        scripts:[...node.querySelectorAll('script:not([src])')].map(script=>script.textContent),
+        targetIds:[...node.querySelectorAll('.swf[id]')].map(target=>target.id)
+      } : legacySettings(node);
+      if (ufo) {
+        if (!settings.targetIds.length || settings.targetIds.length > 8 || settings.scripts.length > 8
+            || settings.scripts.some(script=>script.length>65536) || !settings.scripts.some(script=>/UFO\s*\.\s*create\s*\(/.test(script))) continue;
+      } else if (!hasHatenaSource(settings) || settings.flashvars.some(value => value.length > 4096)) continue;
+      const parent = node.parentElement?.closest(legacySelector);
+      if (parent && hasHatenaSource(legacySettings(parent))) continue;
+      const fingerprint = JSON.stringify(settings);
+      if (legacySeen.get(node) === fingerprint) continue;
+      legacySeen.set(node, fingerprint);
+      const load = async () => {
+        if (!node.isConnected) return;
+        try {
+          // Resolve relative sources in the document (which may have a <base> tag).
+          const request = ufo ? {type:'legacy-ufo',...settings} : {type:'legacy-embed',player:{...settings,
+            sources:settings.sources.map(source=>new URL(source,document.baseURI).href)}};
+          const response = await api.runtime.sendMessage(request);
+          if (!node.isConnected || legacySeen.get(node) !== fingerprint || !response?.ok || !response.value) return;
+          const result = response.value;
+          if (ufo && ![...node.querySelectorAll('.swf[id]')].some(target=>target.id===result.targetId)) return;
+          const token = `[flipnote:${result.fsid}:${result.filename}]`;
+          const replacement = embed(result.fsid, result.filename, token, '', result);
+          replacement.dataset.source = 'legacy-flash';
+          node.replaceWith(replacement);
+        } catch { /* Leave unrecognized or unavailable extension requests untouched. */ }
+      };
+      jobs.set(node, load);
+      const rect = node.getBoundingClientRect();
+      if (observer && rect.width && rect.height) observer.observe(node);
+      else queueMicrotask(load); // Empty Ruffle custom elements may have no layout box yet.
+    }
+  }
+  if (forumPage) scan(document.body);
+  scanLegacy(document.body);
   new MutationObserver(records => {
     const changed = new Set();
+    const legacyChanged = new Set();
     for (const record of records) {
       // Include the parent: a new smiley may complete a tag in existing siblings.
-      changed.add(scanScope(record.target));
+      if (forumPage) changed.add(scanScope(record.target));
+      const target = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+      const player = target?.closest(legacySelector);
+      if (player) legacyChanged.add(player);
+      if (record.type === 'childList') for (const added of record.addedNodes) {
+        if (added.nodeType === Node.ELEMENT_NODE) legacyChanged.add(added);
+      }
     }
     changed.forEach(scan);
+    legacyChanged.forEach(scanLegacy);
   }).observe(document.body, { childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: ['alt', 'title', 'class', 'aria-label', 'data-emoticon', 'data-original', 'data-emoji'] });
+    attributes: true, attributeFilter: ['alt', 'title', 'class', 'aria-label', 'data-emoticon', 'data-original', 'data-emoji',
+      'data', 'src', 'flashvars', 'name', 'value'] });
 })();

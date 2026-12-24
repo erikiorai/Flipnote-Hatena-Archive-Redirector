@@ -1,6 +1,7 @@
 // Optional Firefox BiDi smoke check with an isolated profile and a closed proxy.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -14,7 +15,7 @@ const server = createServer();
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 await new Promise(resolve => server.close(resolve));
-let browser, socket;
+let browser, socket, fixtureServer;
 try {
   const prefs = { 'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': 9,
     'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': 9, 'network.proxy.no_proxies_on': 'localhost,127.0.0.1',
@@ -94,15 +95,42 @@ try {
     await wait(100);
   }
   assert.equal(clearStatus, 'Lookup cache cleared.');
+  const legacyToken = '[flipnote:5A4B20B059A63958:A63958_0962E3EC9F98B_004]';
+  const player = '<ruffle-object type="application/x-shockwave-flash" data="https://flipnote.hatena.com/js/flipplayer_s.swf" width="279" height="240"><param name="flashvars" value="did=5A4B20B059A63958&amp;file=A63958_0962E3EC9F98B_004"></ruffle-object>';
+  const ufo = '<aside class="object object-flipnote"><span id="flvplayer1" class="swf"><a href="https://get.adobe.com/flashplayer">Get the Flash Player</a> to see this player.</span><script>var FO = {movie:"https://flipnote.hatena.com/js/flipplayer_s.swf",width:"279",height:"240",flashvars:"did=5A4B20B059A63958&file=A63958_0962E3EC9F98B_004"}; UFO.create(FO,"flvplayer1");</script></aside>';
+  fixtureServer = createHttpServer((request, response) => {
+    response.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
+    response.end(request.url === '/child' ? `<html><body>${player}</body></html>`
+      : `<html><body><script>window.UFO={create(){}};</script><div id="ufo">${ufo}</div><div id="ruffle">${player}</div><div id="native"><object data="http://flipnote.hatena.com/js/flipplayer_s.swf" width="279" height="240"><param name="FlashVars" value="did=5A4B20B059A63958&amp;file=A63958_0962E3EC9F98B_004">Please install the Flash Player.</object></div><iframe id="child" src="/child" width="600" height="600"></iframe></body></html>`);
+  });
+  await new Promise(resolve => fixtureServer.listen(0, '127.0.0.1', resolve));
+  const fixtureUrl = `http://127.0.0.1:${fixtureServer.address().port}/legacy`;
+  await send('browsingContext.navigate', {context,url:fixtureUrl,wait:'complete'});
+  const legacyContext=(await send('browsingContext.getTree')).contexts.find(item=>item.url===fixtureUrl);
+  if(legacyContext)context=legacyContext.context;
+  let legacyPage;
+  for(let attempt=0;attempt<100;attempt++){
+    legacyPage=await evaluate(`({ruffle:document.querySelector('#ruffle .fna-token')?.textContent,
+      native:document.querySelector('#native .fna-token')?.textContent,
+      ufo:document.querySelector('#ufo .fna-token')?.textContent,
+      child:document.getElementById('child')?.contentDocument?.querySelector('.fna-token')?.textContent,
+      old:document.querySelectorAll('ruffle-object,object,aside.object-flipnote').length})`);
+    if(legacyPage.ruffle&&legacyPage.native&&legacyPage.child&&legacyPage.ufo)break;
+    await wait(100);
+  }
+  assert.deepEqual(legacyPage,{ruffle:legacyToken,native:legacyToken,ufo:legacyToken,child:legacyToken,old:0});
   const report = { browser: `${session.capabilities.browserName}/${session.capabilities.browserVersion}`,
     checks: ['unsigned temporary install', 'MV3 module event page', 'historical movie navigation', 'experimental candidate UI',
-      'settings cache-clear button'], network: 'closed proxy; no archive files fetched' };
+      'settings cache-clear button', 'legacy native/Ruffle replacement on a local HTTP page and its child frame',
+      'literal UFO fallback wrapper and Flash installer message replaced'],
+    network: 'closed proxy; loopback fixture only; no archive files fetched' };
   await writeFile(path.join(root, 'dist/firefox-smoke.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
   await send('browser.close').catch(() => {});
 } finally {
   socket?.close();
   if (browser && browser.exitCode === null) browser.kill();
+  if (fixtureServer) { fixtureServer.closeAllConnections(); await new Promise(resolve => fixtureServer.close(resolve)); }
   await wait(500);
   await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
 }

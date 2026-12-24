@@ -21,7 +21,7 @@ export function archiveEmbedUrl(filename) {
 /** Exact mappings precede experimental candidates. HTTP availability is not identity evidence.
  * @param {object} resolver @param {object} probe @param {string} fsid @param {string} filename
  */
-export async function resolveForumEmbed(resolver, probe, fsid, filename) {
+export async function resolveForumEmbed(resolver, probe, fsid, filename, { parentUrl } = {}) {
   if (!isValidPpmFsid(fsid) || !isPpmFilename(filename)) throw new TypeError('Invalid forum identifiers');
   fsid = fsid.toUpperCase();
   filename = filename.toUpperCase();
@@ -42,6 +42,6 @@ export async function resolveForumEmbed(resolver, probe, fsid, filename) {
     confidence = 'experimental';
   }
   const embedUrl = archiveEmbedUrl(kwzFilename);
-  const checked = await probe.check(embedUrl);
+  const checked = await probe.check(embedUrl, { parentUrl });
   return { ...base, ...checked, kwzFilename, embedUrl, watchUrl: movieArchiveUrl(kwzFilename), confidence };
 }

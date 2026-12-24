@@ -27,8 +27,8 @@ npm run check
 
 Build outputs:
 
-- `dist/flipnote-hatena-redirector-2.2.5-chromium.zip`
-- `dist/flipnote-hatena-redirector-2.2.5-firefox.zip`
+- `dist/flipnote-hatena-redirector-2.3.2-chromium.zip`
+- `dist/flipnote-hatena-redirector-2.3.2-firefox.zip`
 - Unpacked copies in `dist/chromium/` and `dist/firefox/`.
 
 Chrome, Edge and Brave: extract the Chromium ZIP, enable Developer mode on the
@@ -136,6 +136,23 @@ American prefix selection across creators is experimental; HTTP 200 confirms
 URL availability, not correspondence to the original note. Unsupported notes
 retain the creator fallback. See [forum behavior and permissions](docs/forum-embeds.md).
 
+## Legacy Flash and Ruffle players
+
+On HTTP/HTTPS sites, including Nintendo Life news/comments and other blogs,
+the extension replaces Hatena `object`, `embed`, `ruffle-object` and
+`ruffle-embed` players using their `did`/`file` flashvars. It also reads literal
+`var FO = {...}; UFO.create(FO, "playerId")` configurations inside
+`aside.object-flipnote` wrappers and removes their Flash installer message.
+Ruffle and Flash are not required. No SWF is downloaded or script executed by
+the extension; scripts with dynamic values are left alone.
+
+Child web frames are supported; archive pages are excluded. This needs HTTP/HTTPS
+site access. After updating, reload the extension, allow the needed site access
+in the browser, and refresh pages already open. Unrelated Flash objects and
+plain text outside Nintendo Life forums remain unchanged. The supplied `_004`
+sample uses the creator fallback unless a reviewed exact mapping is imported.
+See [legacy formats and detection limits](docs/forum-embeds.md#legacy-flash-and-ruffle).
+
 ## Optional offline mappings
 
 Use only files you own, were given access to, or are explicitly authorized to
@@ -161,10 +178,13 @@ Import the reviewed database from the extension's **Settings** page, or replace
 ## Privacy
 
 No analytics, telemetry, account, remote JavaScript or mandatory backend. The
-extension does not read browser history or scan other sites. It observes
+extension does not read browser history. It observes
 navigation on the two historical hosts and changes main-frame tabs only.
 On Nintendo Life forum pages, a content script reads matching Flipnote tags
-and replaces them with players or fallback cards. It does not read other sites.
+and replaces them with players or fallback cards. On other HTTP/HTTPS pages and
+frames, it inspects matching legacy player attributes/parameters and literal UFO
+configurations in Flipnote wrappers. This requires broad HTTP/HTTPS site access.
+It does not scan arbitrary page text for tags outside Nintendo Life forums.
 Full visited URLs are not written to extension storage. The resolver temporarily
 keeps the original link in its own tab URL for display/copy/retry; ordinary browser
 history behavior still applies.
@@ -175,8 +195,9 @@ identifiers, results and evidence, so they can reveal which identifiers were
 looked up. Cache storage is capped at 512 records. Settings provides **Clear
 lookup cache** and a separate **Remove imported mappings** option. Nothing syncs
 to a remote account. No live original-filename metadata lookup API is enabled.
-Visible forum embeds send rate-limited HEAD requests to the archive embed URL;
-these omit cookies and referrers. Results are held in a bounded in-memory cache.
+Detected embeds send rate-limited HEAD requests to the archive embed URL;
+these omit cookies and referrers. Results and containing-page origins are held
+in a bounded in-memory cache, with framing policy evaluated separately per origin.
 Successful checks load the archive iframe as a normal browser visit, which can
 send archive cookies; normal browser tracking protections apply. Opening archive
 profiles, watch pages and players is subject to that site's privacy policy.

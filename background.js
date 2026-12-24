@@ -5,6 +5,7 @@ import { FlipnoteResolver } from './src/resolver.js';
 import { validateMappingDatabase } from './src/mappings.js';
 import { isNintendoLifeForum, resolveForumEmbed } from './src/forum.js';
 import { EmbedProbe } from './src/embed-probe.js';
+import { isLegacyEmbedPage, parseLegacyPlayer, parseLegacyUfoScript } from './src/legacy-player.js';
 const api = globalThis.browser ?? globalThis.chrome;
 const storage = api.storage.local;
 let state;
@@ -34,10 +35,28 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const base = api.runtime.getURL('');
   const page = sender.url?.split(/[?#]/)[0];
   if (sender.id !== api.runtime.id) return false;
+  if (['legacy-embed','legacy-ufo'].includes(message?.type) && Number.isInteger(sender.frameId) && isLegacyEmbedPage(sender.url)) {
+    let parsed;
+    if (message.type === 'legacy-ufo') {
+      if (!Array.isArray(message.scripts) || message.scripts.length > 8
+          || !Array.isArray(message.targetIds) || message.targetIds.length > 8) return false;
+      const matches = message.scripts.flatMap(script => parseLegacyUfoScript(script,sender.url))
+        .filter(match => message.targetIds.includes(match.targetId));
+      const unique = [...new Map(matches.map(match => [match.targetId+':'+match.fsid+':'+match.filename,match])).values()];
+      if (unique.length === 1) parsed = unique[0];
+    } else parsed = parseLegacyPlayer(message.player, sender.url);
+    if (!parsed) { sendResponse({ ok: true, value: null }); return false; }
+    getState().then(current => resolveForumEmbed(current.resolver, embedProbe, parsed.fsid, parsed.filename,
+      { parentUrl: sender.url }))
+      .then(value => sendResponse({ ok: true, value: parsed.targetId ? {...value,targetId:parsed.targetId} : value }),
+        error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
   const forum = sender.frameId === 0 && isNintendoLifeForum(sender.url);
   if (forum) {
     if (message?.type !== 'forum-embed') return false;
-    getState().then(current => resolveForumEmbed(current.resolver, embedProbe, message.fsid, message.filename))
+    getState().then(current => resolveForumEmbed(current.resolver, embedProbe, message.fsid, message.filename,
+      { parentUrl: sender.url }))
       .then(value => sendResponse({ ok: true, value }), error => sendResponse({ ok: false, error: error.message }));
     return true;
   }

@@ -22,10 +22,12 @@ content; they do not touch the user's normal browser profile.
   button, and an offline pair comparison command. No hardcoded movie mappings.
 - Nintendo Life tag replacement, lazy archive players, HTTP 404 cards and
   framing-policy-aware new-tab fallbacks. See [forum-embeds.md](forum-embeds.md).
+- Legacy native Flash, Ruffle and literal UFO-wrapper replacement on ordinary
+  web pages and frames, without fetching or executing the original SWF.
 
 ## 2. Experimentally checked
 
-`node --test`: **50 passed, 0 failed, 0 skipped** on Node 26.13.0. Tests cover the
+`node --test`: **55 passed, 0 failed, 0 skipped** on Node 26.13.0. Tests cover the
 supplied 17-byte KWZ vector, 513 Base32 round-trip lengths, all four prefix
 candidates, eight special IDs, filename boundaries, timestamp bounds, malformed
 and encoded URLs, collisions, incorrect ancestry matches, cache expiry/clearing
@@ -34,11 +36,13 @@ metadata offsets, database merging, ZIP structures, all three creator-supplied
 PPM/KWZ pairs, SDK rounding, checksum independence, and experimental status.
 Forum tests cover sender/URL restrictions, HEAD status classification, framing
 policies, deduplication, cache expiry and exact-mapping precedence.
+Legacy tests cover literal UFO extraction, exact supplied identifiers, rejected
+dynamic/conflicting/oversized inputs and separate framing policy per origin.
 
 `node tools/check.js`: syntax, manifest resources, database schema and generated
 profile rules checked. `node tools/build.js`: separate browser directories and
 ZIPs generated. Independent Python `zipfile` validation passed for both ZIPs:
-26 packaged files each, no CRC errors, and the expected browser-specific
+27 packaged files each, no CRC errors, and the expected browser-specific
 background manifests. The writer preserves identical existing ZIPs and writes
 changed ZIPs through a temporary file before replacement.
 
@@ -69,6 +73,12 @@ Real **Edge 159.0.4402.78**, via the packaged Chromium build:
   with delayed class updates, preserved line breaks and unrelated Twemoji.
   Recovered reactions appear in the visible header and iframe title; plain
   tags and tags split only by formatting receive no added reaction.
+- Legacy fixtures exercised the exact Ruffle example on Nintendo Life, native
+  object/embed, params-only objects and nested fallback replacement on a mocked
+  other site. UFO installer asides were removed while neighboring cards survived.
+  A synthetic reviewed mapping loaded its player; the exact `_004` sample used
+  the creator fallback. Child frames, changed flashvars, per-origin framing policy,
+  unrelated SWFs and unchanged offsite plain-text tags were checked.
 
 Real **Firefox 162.0.2**, via the packaged Firefox build:
 
@@ -76,6 +86,8 @@ Real **Firefox 162.0.2**, via the packaged Firefox build:
 - MV3 module event-page handling intercepted the historical movie link.
 - The candidate page showed the expected original filename.
 - Clicking the actual settings clear-cache button completed successfully.
+- A loopback HTTP fixture verified native, Ruffle, child-frame and UFO installer
+  wrapper replacement without loading archive content or a real Flash runtime.
 
 Browser reports are generated as `dist/browser-smoke.json` and
 `dist/firefox-smoke.json`; Chromium screenshots are `dist/resolver-light.png`
@@ -132,8 +144,8 @@ See [research.md](research.md) for the actual source/access evidence.
   access before adding an online adapter.
 - A live embed HEAD check returned a Cloudflare 403 challenge with SAMEORIGIN.
   Live forum playback remains unverified; the new-tab fallback respects this
-  response. The Firefox runtime check covers installation and existing resolver
-  handling, not the new forum content script; the full forum flow was tested in Edge.
+  response. Firefox's legacy flow was tested on a loopback fixture; the full
+  Nintendo Life text-tag flow was tested in Edge.
 - Contributor evidence must be independently reviewed. Schema validation checks
   consistency, not authenticity. Local candidates cannot assert archive presence.
 - Firefox ZIP is unsigned: temporary installation works; permanent installation

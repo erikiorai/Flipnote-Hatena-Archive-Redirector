@@ -1,6 +1,6 @@
 # Nintendo Life forum tags
 
-The content script runs only in the top frame of HTTPS
+Text tag scanning runs only in the top frame of HTTPS
 `www.nintendolife.com/forums/*`. It recognizes case-insensitive
 `[flipnote:<16-hex FSID>:<24-character original PPM name>]` and
 `[ugomemo:<FSID>:<PPM>]` text. Surrounding text is preserved; code/pre blocks,
@@ -33,9 +33,11 @@ height 429, `scrolling="no"` and `frameborder="0"`, with responsive maximum widt
 
 ## Resolution and HTTP results
 
-The content script sends only FSID/name pairs. Background messages are limited
-to the extension's top-frame forum content script; forum messages cannot import
-mappings or clear settings. URLs are built and validated internally.
+The forum content script sends FSID/name pairs. Legacy player messages from
+ordinary web frames carry declarative player settings or a bounded literal UFO
+configuration. The background validates the source and identifiers; neither
+kind of page message can import mappings or clear settings. URLs are constructed
+internally. The archive's own pages are excluded to avoid recursive replacement.
 
 Reviewed exact mappings win. Otherwise European prefix 14 and American prefix
 12 calculations are experimental candidates for revisions 000/001. American
@@ -76,9 +78,45 @@ HTTP error responses still cannot be promoted to successful player checks.
 The checks are serialized at least two seconds apart, timeout after eight
 seconds, deduplicate concurrent URLs and hold at most 32 pending checks.
 An in-memory cache holds at most 256 results: five minutes normally, 30 seconds
-for unavailable responses. It is not stored in browser storage or synchronized.
+for unavailable responses. Entries are separate for each containing-page origin,
+so a CSP permission for Nintendo Life is not reused on another site. It is not
+stored in browser storage or synchronized.
 HEAD requests omit cookies and referrers and fetch no body. A loaded iframe
 uses normal browser site/cookie policies; no autoplay permission is added.
+
+## Legacy Flash and Ruffle
+
+Legacy detection runs in HTTP/HTTPS pages and their web frames, requiring broad
+HTTP/HTTPS host access. It only inspects `object`, `embed`, `ruffle-object`,
+`ruffle-embed` and `aside.object-flipnote` candidates, not general page text.
+The original main-frame historical-link listener remains restricted to Hatena.
+
+Known source URLs must use the exact historical Hatena host, HTTP/HTTPS,
+`/js/flipplayer[optional_variant].swf`, no credentials and no nondefault port.
+Identifiers can come from the SWF query, a flashvars attribute or direct
+movie/FlashVars param elements. Native nested embed fallbacks are combined with
+their parent object and replaced once. Different did/file values are ambiguous
+and rejected. Unrelated SWFs and malformed identifiers remain unchanged.
+
+Nintendo Life also renders a span with the Adobe installer link followed by a
+literal configuration and `UFO.create(config, "spanId")`. The extension reads
+flat string/number/boolean fields without eval, requires a valid movie/flashvars
+pair and one matching `.swf[id]` inside the same Flipnote aside, then replaces
+the entire aside. Neighboring cards and prose remain intact. Comments and string
+examples are not treated as definitions; dynamic expressions, external scripts,
+template literals and unsupported script forms are not executed or recovered.
+Script length, candidate count and attribute sizes are bounded.
+
+Both forms use the existing mapping/prediction policy and styled cards. The
+disclosure shows recovered identifiers in equivalent tag notation. The supplied
+`A63958_0962E3EC9F98B_004` is detected but needs reviewed metadata for exact movie
+resolution; unsupported revision counters are not silently extrapolated. No SWF
+or animation is fetched by the detector. A page may start its original request
+before document-idle replacement; interception is not network blocking.
+
+Historical native markup is also visible in Nintendo Life's
+[original forum thread](https://www.nintendolife.com/forums/ds/post_your_flipnote_animations_here?start=720).
+The Ruffle and UFO fixtures were provided directly by the user.
 
 ## Firefox framing report
 
