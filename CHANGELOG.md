@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.3 — 2026-12-24
+
+- Detect tags split across inline formatting and forum smileys that replace the `:D` filename boundary.
+- Preserve adjacent smileys, formatting, excluded code/controls and boundaries between posts.
+- Detect smileys inserted later between existing text nodes; add browser regressions for both reported filenames.
+
 ## 2.2.2 — 2026-12-24
 
 - Replace Nintendo Life `[flipnote:FSID:PPM]` and `[ugomemo:FSID:PPM]` text with archive players.

@@ -244,6 +244,58 @@ try {
   await captureForum('forum-card-dark.png', 'dark', 1100);
   await captureForum('forum-card-mobile.png', 'light', 360);
   assert.equal((await cdp.evaluate('globalThis.forumHeadChecks', workerSession)).length, 3);
+  // Real reported names: the forum consumes the separator and filename's D as :D.
+  const smileyFsid = '521A426031D22EE7';
+  const smileyPpm = 'D22EE7_090D789B0645E_001';
+  const smileyTag = `[flipnote:${smileyFsid}:${smileyPpm}]`;
+  const smileySecondTag = `[ugomemo:${smileyFsid}:D22EE7_0910A88591D8E_002]`;
+  const smileyFixture = `<p id="smile-img"><em id="before-smile">Before</em> <img id="outside-smile" alt=":D"> [flipnote:${smileyFsid}<img class="smiley" alt=":D">${smileyPpm.slice(1)}] <strong id="after-smile">after</strong> 😀</p>
+    <p id="smile-title">[flipnote:${smileyFsid}<img title=":D">${smileyPpm.slice(1)}]</p>
+    <p id="smile-span">[flipnote:${smileyFsid}<span class="emoji" aria-label=":D">😀</span>${smileyPpm.slice(1)}]</p>
+    <p id="smile-unicode">[flipnote:${smileyFsid}😀${smileyPpm.slice(1)}]</p>
+    <p id="smile-format">[flipnote:<strong>${smileyFsid}</strong>:<i>${smileyPpm}</i>]</p>
+    <p id="smile-second">[ugomemo:${smileyFsid}<span class="emoji">😀</span>22EE7_0910A88591D8E_002]</p>
+    <div id="smile-boundary"><p>[flipnote:${smileyFsid}</p><p><img alt=":D">${smileyPpm.slice(1)}]</p></div>
+    <p id="smile-unknown">[flipnote:${smileyFsid}<img alt=":)">${smileyPpm.slice(1)}]</p>
+    <p id="smile-code"><code>[flipnote:${smileyFsid}<img alt=":D">${smileyPpm.slice(1)}]</code></p>
+    <p id="smile-dynamic"></p>`;
+  await cdp.evaluate(`(() => {
+    const root = document.createElement('article'); root.id = 'smileys';
+    root.innerHTML = ${JSON.stringify(smileyFixture)};
+    document.body.append(root);
+    window.preservedSmiley = document.getElementById('outside-smile');
+  })()`, forumSession);
+  let repaired;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    repaired = await cdp.evaluate(`['smile-img','smile-title','smile-span','smile-unicode','smile-format','smile-second']
+      .map(id => document.querySelector('#'+id+' .fna-token')?.textContent)`, forumSession);
+    if (repaired.every(Boolean)) break;
+    await wait(100);
+  }
+  assert.deepEqual(repaired, [smileyTag, smileyTag, smileyTag, smileyTag, smileyTag, smileySecondTag]);
+  const preserved = await cdp.evaluate(`({outside:window.preservedSmiley === document.getElementById('outside-smile'),
+    before:document.getElementById('before-smile')?.textContent, after:document.getElementById('after-smile')?.textContent,
+    trailing:document.getElementById('smile-img').textContent.endsWith(' 😀'),
+    rejected:['smile-boundary','smile-unknown','smile-code'].map(id=>document.querySelectorAll('#'+id+' [data-flipnote-archive]').length)})`, forumSession);
+  assert.deepEqual(preserved, {outside:true, before:'Before', after:'after', trailing:true, rejected:[0,0,0]});
+  // A smiley inserted later must rescan the neighboring existing text nodes.
+  await cdp.evaluate(`(() => {
+    const p = document.getElementById('smile-dynamic');
+    p.append(document.createTextNode('[flipnote:${smileyFsid}'), document.createTextNode('${smileyPpm.slice(1)}]'));
+  })()`, forumSession);
+  await wait(100);
+  assert.equal(await cdp.evaluate('document.querySelectorAll("#smile-dynamic [data-flipnote-archive]").length', forumSession), 0);
+  await cdp.evaluate(`(() => {
+    const p = document.getElementById('smile-dynamic'); const img = document.createElement('img');
+    img.alt = ':D'; p.insertBefore(img, p.lastChild);
+  })()`, forumSession);
+  let dynamicTag;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    dynamicTag = await cdp.evaluate('document.querySelector("#smile-dynamic .fna-token")?.textContent', forumSession);
+    if (dynamicTag) break;
+    await wait(100);
+  }
+  assert.equal(dynamicTag, smileyTag);
   assert.ok(!cdp.errors.some(error => error.interceptionError), JSON.stringify(cdp.errors));
   const report = { browser: version.product, checks: ['MV3 service worker loaded', 'all nine static profile regexes accepted; ruleset enabled',
     'historical movie intercepted', 'experimental candidate rendered', 'supplied pair exact calculated link requires click', 'fully encoded Japanese movie intercepted',
@@ -251,7 +303,9 @@ try {
     'static profile redirect', 'import/remove mapping RPC', 'forum flipnote/ugomemo tags become iframes',
     'allowed CSP overrides SAMEORIGIN and loads embed; 404 renders missing card',
     'dynamic forum text detected; SAMEORIGIN challenge uses new-tab fallback without loading blocked iframe',
-    'code/textarea and surrounding forum text preserved', 'compact styled card; responsive light/dark screenshots'],
+    'code/textarea and surrounding forum text preserved', 'compact styled card; responsive light/dark screenshots',
+    'smiley image/span/Unicode and inline formatting repair both reported tags',
+    'late smiley insertion detected; adjacent emoji/formatting and block boundaries preserved'],
     screenshots: ['resolver-light.png', 'resolver-dark.png', 'forum-card-light.png', 'forum-card-dark.png', 'forum-card-mobile.png'] };
   await writeFile(path.join(root, 'dist/browser-smoke.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));

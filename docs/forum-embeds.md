@@ -6,7 +6,18 @@ The content script runs only in the top frame of HTTPS
 `[ugomemo:<FSID>:<PPM>]` text. Surrounding text is preserved; code/pre blocks,
 anchors, form controls and editable content are excluded. MutationObserver
 handles added posts and changed text nodes; generated widgets are excluded
-from scanning. Tags split across separate HTML text nodes are not combined.
+from scanning. Inline text is read as runs, allowing formatting and recognized
+smileys to split a tag. Runs stop at block/line boundaries and excluded elements;
+separate posts and paragraphs cannot be combined into an invented match.
+
+Nintendo Life can replace the separator and leading filename letter `:D` with
+a grin. Recognized image metadata (`alt`, `title`, accessible/emoticon labels),
+emoji spans and literal 😀/😃/😄 are represented as `:D` during matching.
+Only a complete valid tag triggers replacement. DOM ranges remove just that
+tag, preserving adjacent nodes, emoji and formatting. The disclosure contains
+the recovered tag text. Unknown images or smileys are not guessed through.
+Inserted smileys and label changes rescan their containing block so existing
+text nodes on either side can complete a tag.
 
 Each widget retains the original tag, an accessible iframe title and a creator
 archive link. IntersectionObserver starts checks when widgets approach the
@@ -84,6 +95,10 @@ It checks both tag aliases, actual content-script injection, dynamic text,
 surrounding text preservation, excluded controls, 200/404 responses and the
 SAMEORIGIN challenge fallback. A permitted CSP with a wildcard port overrides
 SAMEORIGIN in the pre-check. Light, dark and mobile card screenshots were captured
-and reviewed. DNS remains blocked; no animation is downloaded.
+and reviewed. Additional regressions cover both reported `D22EE7` filenames,
+image alt/title, emoji spans, Unicode grins, inline formatting and a smiley added
+between existing text nodes. Adjacent emoji/formatting, code exclusions and
+cross-paragraph rejection are checked. The `_002` name is detected but retains
+the existing unsupported-revision creator fallback. DNS remains blocked; no animation is downloaded.
 The live forum/player could not be verified through the web tool. These checks
 do not establish live note availability or playback compatibility.

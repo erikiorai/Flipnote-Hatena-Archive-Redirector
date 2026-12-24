@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Flipnote Hatena Redirector",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "description": "Restore old Flipnote Hatena links using verified archive mappings.",
   "permissions": ["declarativeNetRequestWithHostAccess", "storage", "webNavigation"],
   "host_permissions": ["*://flipnote.hatena.com/*", "*://ugomemo.hatena.ne.jp/*", "https://www.nintendolife.com/forums/*", "https://archive.sudomemo.net/watch/embed/*"],

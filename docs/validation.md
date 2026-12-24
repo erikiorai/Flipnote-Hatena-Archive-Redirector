@@ -61,6 +61,10 @@ Real **Edge 159.0.4402.78**, via the packaged Chromium build:
   SAMEORIGIN challenge produced a new-tab watch link without loading that frame.
   A permitting CSP with a wildcard port overrode SAMEORIGIN in the pre-check.
   Styled light/dark/mobile fallback screenshots were captured and reviewed.
+  Smiley-split tag regressions cover both reported filenames, image alt/title,
+  emoji spans, Unicode grins, inline formatting and later smiley insertion.
+  Adjacent emoji and formatting survive; code and cross-paragraph fragments
+  remain untouched. Higher-revision detection does not promote an unsupported match.
 
 Real **Firefox 162.0.2**, via the packaged Firefox build:
 

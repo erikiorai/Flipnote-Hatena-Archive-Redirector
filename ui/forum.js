@@ -108,35 +108,103 @@
     return box;
   }
 
-  function replace(node) {
-    if (!node.parentElement || node.parentElement.closest(excluded)) return;
-    const text = node.nodeValue;
-    pattern.lastIndex = 0;
-    const matches = [...text.matchAll(pattern)];
-    if (!matches.length) return;
-    const fragment = document.createDocumentFragment();
-    let offset = 0;
-    for (const match of matches) {
-      fragment.append(document.createTextNode(text.slice(offset, match.index)),
-        embed(match[1].toUpperCase(), match[2].toUpperCase(), match[0]));
-      offset = match.index + match[0].length;
+  // The forum turns the separator + D in ":D22EE7" into a smiley. Read inline
+  // DOM runs with a reversible smiley representation, rather than flattening posts.
+  const grin = /^(?:😀|😃|😄)\uFE0F?$/u;
+  const blockTags = new Set(('ADDRESS ARTICLE ASIDE BLOCKQUOTE BR DD DIV DL DT FIGCAPTION FIGURE FOOTER FORM '
+    + 'H1 H2 H3 H4 H5 H6 HEADER HR LI MAIN NAV OL P SECTION TABLE TBODY TD TH THEAD TR UL').split(' '));
+  const scopes = 'p,li,blockquote,dd,dt,td,th,div,article,section';
+  function smileyText(node) {
+    const labels = ['alt', 'title', 'aria-label', 'data-emoticon', 'data-original', 'data-emoji']
+      .map(attribute => node.getAttribute(attribute)?.trim()).filter(Boolean);
+    if (node.tagName === 'IMG') {
+      if (labels.some(label => /^:d$/i.test(label) || grin.test(label))) return ':D';
+    } else if (['SPAN', 'I'].includes(node.tagName)) {
+      const text = node.textContent.trim();
+      if (grin.test(text) && node.childElementCount === 0) return ':D';
+      if (/emoji|emoticon|smiley/i.test(node.className)
+          && labels.some(label => /^:d$/i.test(label)) && (!text || grin.test(text))) return ':D';
     }
-    fragment.append(document.createTextNode(text.slice(offset)));
-    node.replaceWith(fragment);
+    return null;
   }
   function scan(root) {
-    if (root.nodeType === Node.TEXT_NODE) return replace(root);
-    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(excluded)) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    nodes.forEach(replace);
+    if (!root?.isConnected || root.nodeType !== Node.ELEMENT_NODE || root.closest(excluded)) return;
+    const replacements = [];
+    let segments = [], length = 0;
+    function append(node, text, sourceStart = 0, sourceEnd = sourceStart + text.length, atomic = false) {
+      if (!text) return;
+      segments.push({ node, text, start: length, end: length + text.length, sourceStart, sourceEnd, atomic });
+      length += text.length;
+    }
+    function position(range, start, segment, offset) {
+      if (segment.node.nodeType !== Node.TEXT_NODE) {
+        if (start) range.setStartBefore(segment.node);
+        else range.setEndAfter(segment.node);
+      } else {
+        const index = segment.atomic ? (start ? segment.sourceStart : segment.sourceEnd)
+          : segment.sourceStart + offset;
+        if (start) range.setStart(segment.node, index);
+        else range.setEnd(segment.node, index);
+      }
+    }
+    function flush() {
+      const text = segments.map(segment => segment.text).join('');
+      pattern.lastIndex = 0;
+      for (const match of text.matchAll(pattern)) {
+        const end = match.index + match[0].length;
+        const first = segments.find(segment => segment.end > match.index);
+        const last = segments.find(segment => segment.end >= end);
+        const range = document.createRange();
+        position(range, true, first, match.index - first.start);
+        position(range, false, last, end - last.start);
+        replacements.push({ range, match });
+      }
+      segments = [];
+      length = 0;
+    }
+    function walk(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.nodeValue;
+        let offset = 0;
+        for (const match of text.matchAll(/[😀😃😄]\uFE0F?/gu)) {
+          append(node, text.slice(offset, match.index), offset);
+          append(node, ':D', match.index, match.index + match[0].length, true);
+          offset = match.index + match[0].length;
+        }
+        append(node, text.slice(offset), offset);
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.matches(excluded)) { flush(); return; }
+      const smiley = smileyText(node);
+      if (smiley) { append(node, smiley, 0, 0, true); return; }
+      if (['IMG', 'SVG', 'VIDEO', 'AUDIO', 'OBJECT', 'EMBED'].includes(node.tagName.toUpperCase())) { flush(); return; }
+      const boundary = blockTags.has(node.tagName);
+      if (boundary) flush();
+      node.childNodes.forEach(walk);
+      if (boundary) flush();
+    }
+    walk(root);
+    flush();
+    // Replace from the end so earlier text offsets and adjacent formatting survive.
+    for (const { range, match } of replacements.reverse()) {
+      range.deleteContents();
+      range.insertNode(embed(match[1].toUpperCase(), match[2].toUpperCase(), match[0]));
+    }
+  }
+  function scanScope(node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    if (!element || element.closest(excluded)) return null;
+    return element.closest(scopes) ?? element.parentElement;
   }
   scan(document.body);
   new MutationObserver(records => {
+    const changed = new Set();
     for (const record of records) {
-      if (record.type === 'characterData') scan(record.target);
-      else record.addedNodes.forEach(scan);
+      // Include the parent: a new smiley may complete a tag in existing siblings.
+      changed.add(scanScope(record.target));
     }
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    changed.forEach(scan);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true,
+    attributes: true, attributeFilter: ['alt', 'title', 'aria-label', 'data-emoticon', 'data-original', 'data-emoji'] });
 })();
