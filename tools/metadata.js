@@ -22,8 +22,8 @@ export function readPackedPpmFilename(bytes, offset) {
 export function readPpmMetadata(bytes) {
   if (bytes.length < 0x9E || ascii(bytes.subarray(0, 4)) !== 'PARA') throw new TypeError('Invalid or truncated PPM header');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return { current: { fsid: hex(bytes.slice(0x4E, 0x56).reverse()), filename: readPackedPpmFilename(bytes, 0x6A) },
-    parent: { fsid: hex(bytes.slice(0x46, 0x4E).reverse()), filename: readPackedPpmFilename(bytes, 0x56) },
+  return { current: { fsid: hex(bytes.slice(0x5E, 0x66).reverse()), filename: readPackedPpmFilename(bytes, 0x78) },
+    parent: { fsid: hex(bytes.slice(0x56, 0x5E).reverse()), filename: readPackedPpmFilename(bytes, 0x66) },
     edited: nintendoTimestampToDate(view.getInt32(0x9A, true)).toISOString() };
 }
 

@@ -29,9 +29,10 @@ function syntheticKwz() {
 function syntheticPpm() {
   const bytes = new Uint8Array(0x9E);
   bytes.set(Buffer.from('PARA'));
-  bytes.set(Buffer.from('0100000000000050', 'hex'), 0x4E);
-  packedName(bytes, 0x56);
-  packedName(bytes, 0x6A);
+  bytes.set(Buffer.from('0200000000000050', 'hex'), 0x56);
+  bytes.set(Buffer.from('0100000000000050', 'hex'), 0x5E);
+  packedName(bytes, 0x66, 'ABCDEF_123456789ABCD_041');
+  packedName(bytes, 0x78);
   new DataView(bytes.buffer).setInt32(0x9A, 1, true);
   return bytes;
 }
@@ -48,15 +49,13 @@ test('Metadata-only KFH parser separates root, parent and current, and detects t
   assert.throws(() => readKwzMetadata(bytes.subarray(0, 100)));
 });
 test('Metadata-only PPM parser reads the embedded timestamp independently of the filename', () => {
-  const bytes = new Uint8Array(0x9E);
-  bytes.set(Buffer.from('PARA'));
-  bytes.set(Buffer.from('0100000000000050', 'hex'), 0x4E);
-  packedName(bytes, 0x56);
-  packedName(bytes, 0x6A);
+  const bytes = syntheticPpm();
   new DataView(bytes.buffer).setInt32(0x9A, 42, true);
   const metadata = readPpmMetadata(bytes);
   assert.equal(metadata.current.fsid, SYNTHETIC_FSID);
   assert.equal(metadata.current.filename, SYNTHETIC_PPM);
+  assert.equal(metadata.parent.fsid, '5000000000000002');
+  assert.equal(metadata.parent.filename, 'ABCDEF_123456789ABCD_041');
   assert.equal(metadata.edited, '2000-01-01T00:00:42.000Z');
   assert.throws(() => readPpmMetadata(bytes.subarray(0, 20)));
 });
