@@ -1,0 +1,13 @@
+{
+  "name": "flipnote-hatena-archive-redirector",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Accurate, evidence-based redirection of historical Flipnote Hatena links",
+  "scripts": {
+    "test": "node --test",
+    "build": "node tools/build.js",
+    "check": "node tools/check.js"
+  },
+  "engines": { "node": ">=22" }
+}
