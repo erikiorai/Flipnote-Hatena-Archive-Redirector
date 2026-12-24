@@ -18,20 +18,23 @@ content; they do not touch the user's normal browser profile.
 - Accessible resolver/settings UI, light/dark mode, copy/retry/cancel/cache controls.
 - Build scripts, ZIP packages, automated tests, research and contribution/privacy
   documentation. No mandatory external dependencies or backend.
+- Tick-based experimental filename reconstruction, an explicit calculated-link
+  button, and an offline pair comparison command. No hardcoded movie mappings.
 
 ## 2. Experimentally checked
 
-`node --test`: **39 passed, 0 failed, 0 skipped** on Node 26.13.0. Tests cover the
+`node --test`: **43 passed, 0 failed, 0 skipped** on Node 26.13.0. Tests cover the
 supplied 17-byte KWZ vector, 513 Base32 round-trip lengths, all four prefix
 candidates, eight special IDs, filename boundaries, timestamp bounds, malformed
 and encoded URLs, collisions, incorrect ancestry matches, cache expiry/clearing
 races, cancellation, deduplication, mocked HTTP errors/timeouts/rate limits,
-metadata offsets, database merging and ZIP structures.
+metadata offsets, database merging, ZIP structures, all three creator-supplied
+PPM/KWZ pairs, SDK rounding, checksum independence, and experimental status.
 
 `node tools/check.js`: syntax, manifest resources, database schema and generated
 profile rules checked. `node tools/build.js`: separate browser directories and
 ZIPs generated. Independent Python `zipfile` validation passed for both ZIPs:
-21 packaged files each, no CRC errors, and the expected browser-specific
+22 packaged files each, no CRC errors, and the expected browser-specific
 background manifests. The writer preserves identical existing ZIPs and writes
 changed ZIPs through a temporary file before replacement.
 
@@ -39,18 +42,20 @@ Real **Edge 159.0.4402.78**, via the packaged Chromium build:
 
 - MV3 service worker loaded and all nine small profile regexes accepted by the
   native DNR validator; static ruleset enabled.
-- Historical movie fixture intercepted; unresolved page rendered correctly.
+- Historical movie fixture intercepted; experimental candidate page rendered.
+- The creator's first supplied pair produced the exact calculated watch URL,
+  remained on the resolver page, and navigated only after the button was clicked.
 - Fully percent-encoded Japanese-domain movie handled in the same resolver tab.
 - Settings clear/import/remove operations exercised.
 - Synthetic verified metadata caused the exact expected `/watch/` destination;
   static profile navigation caused the expected `/user/` destination.
-- Light and dark screenshots captured and visually reviewed.
+- Light and dark screenshots captured (the initial release was visually reviewed).
 
 Real **Firefox 162.0.2**, via the packaged Firefox build:
 
 - Unsigned temporary add-on installation succeeded through WebDriver BiDi.
 - MV3 module event-page handling intercepted the historical movie link.
-- The unresolved page showed the expected original filename.
+- The candidate page showed the expected original filename.
 - Clicking the actual settings clear-cache button completed successfully.
 
 Browser reports are generated as `dist/browser-smoke.json` and
@@ -67,19 +72,19 @@ a stale fragment issue; the resolver now reloads on fragment changes.
 
 ## 3. Is exact offline PPM-to-KWZ conversion possible?
 
-Encoding **known** nine-byte IDs and two timestamps is implemented and verified.
-A general conversion from a historical URL alone was **not established**. This
-is not a proof of impossibility. No adequate independent real paired corpus was
-obtained to validate a timestamp derivation rule or migration-wide duplication
-of dates. The single supplied KWZ vector is insufficient for either claim.
+Yes for all three supplied filename observations: the 13-hex middle PPM field,
+converted with `floor(ticks * 64 / 33514000)`, gives the KWZ creation seconds.
+Adding the decimal suffix gives the edit seconds in these pairs. Prefix `14`
+and the reversed FSID bytes reproduce the full filenames. A universal rule
+remains unproven: the evidence covers one European creator and revisions 000/001.
+No paired binary metadata corpus or higher-revision pair was supplied.
 
 ## 4. What information is missing from old Hatena URLs?
 
-They supply a DSi FSID and original PPM name, but no independently verified KWZ
-prefix or two KWZ filename timestamps. They also do not establish which archived
-current movie/revision retained that exact original name. An original PPM's
-embedded edit timestamp is useful evidence when available, but does not by itself
-prove the migration copied it into both filename timestamps.
+They supply enough bits to calculate both dates under the observed rule, but
+do not independently verify prefix selection, the rule's applicability to this
+note, or archive availability. PPM embedded metadata would allow comparison
+against actual file timestamps; it was not supplied for these examples.
 
 ## 5. Which lookup strategies work?
 
@@ -87,6 +92,8 @@ Verified cache and trusted exact bundled/imported metadata work in automated
 tests; the complete imported-mapping redirect path also works in Edge. Creator
 profile fallback works. Current-filename metadata extraction provides offline
 review candidates, while root and parent names are excluded from exact matching.
+European `_000`/`_001` notes also offer a locally calculated link, requiring a
+click; the exact first supplied target and click behavior passed in Edge.
 
 Public exact-lookup and creator-metadata adapter contracts are supported and
 mock-tested, but **no live adapter is enabled**: no supported endpoint was
@@ -96,9 +103,10 @@ See [research.md](research.md) for the actual source/access evidence.
 
 ## 6. Remaining limitations
 
-- Bundled mappings: **zero**. Both requested historical movies remain unresolved
-  until verified metadata is supplied; this is not universal movie recovery.
-- No real paired-sample migration hypothesis is reported as confirmed.
+- Bundled mappings: **zero**. The European historical fixture now offers an
+  unverified calculated candidate; the American fixture remains unresolved.
+- Three creator-supplied pairs match the calculation. Universal migration,
+  region/prefix selection and revisions above 001 remain unverified.
 - The movie navigation observer is not synchronous network blocking; original
   Hatena navigation may start before tab replacement.
 - Live metadata/route availability and service contracts need operator-supported

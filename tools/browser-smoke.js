@@ -91,11 +91,11 @@ try {
   let page;
   for (let attempt = 0; attempt < 80; attempt++) {
     page = await cdp.evaluate('({url:location.href,heading:document.querySelector("h1")?.textContent,filename:document.getElementById("filename")?.textContent})', sessionId);
-    if (page.heading === 'Exact Flipnote not resolved') break;
+    if (page.heading === 'Calculated archive link available') break;
     await wait(100);
   }
   assert.equal(page.url, base + 'resolver.html#' + historical);
-  assert.equal(page.heading, 'Exact Flipnote not resolved');
+  assert.equal(page.heading, 'Calculated archive link available');
   assert.equal(page.filename, '00714A_09CEDA85F2B13_001');
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false }, sessionId);
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] }, sessionId);
@@ -104,6 +104,23 @@ try {
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }, sessionId);
   const dark = await cdp.send('Page.captureScreenshot', { format: 'png' }, sessionId);
   await writeFile(path.join(root, 'dist/resolver-dark.png'), Buffer.from(dark.data, 'base64'));
+  // Real supplied pair: calculation displays the exact link and waits for a click.
+  await cdp.send('Network.enable', {}, sessionId);
+  const supplied = 'http://flipnote.hatena.com/97B11DC009B67471@DSi/movie/D67471_0BE6BE67241BF_000';
+  const calculatedUrl = 'https://archive.sudomemo.net/watch/mtiuelneick1fo3301gwsskq0nbn';
+  await cdp.send('Page.navigate', { url: supplied }, sessionId);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    page = await cdp.evaluate('({url:location.href,href:document.getElementById("candidate")?.href,hidden:document.getElementById("candidate")?.hidden})', sessionId);
+    if (page.href === calculatedUrl && !page.hidden) break;
+    await wait(100);
+  }
+  assert.equal(page.href, calculatedUrl);
+  assert.equal(page.hidden, false);
+  assert.equal(page.url, base + 'resolver.html#' + supplied);
+  assert.ok(!cdp.requests.includes(calculatedUrl), 'Experimental link must not navigate automatically');
+  await cdp.evaluate('document.getElementById("candidate").click()', sessionId);
+  for (let attempt = 0; attempt < 60 && !cdp.requests.includes(calculatedUrl); attempt++) await wait(100);
+  assert.ok(cdp.requests.includes(calculatedUrl), 'Explicit click opens calculated destination');
   // Verify a fully percent-encoded Japanese-domain URL through actual DNR.
   const encoded = 'https://ugomemo.hatena.ne.jp/' + [...'5922B03031CDD5C8@DSi/movie/CDD5C8_095D7C7D0E8C0_007/']
     .map(c => '%' + c.charCodeAt(0).toString(16)).join('') + '?in=channel';
@@ -135,7 +152,7 @@ try {
   assert.ok(cdp.requests.includes(expectedProfile), 'Static profile rule should preserve the creator destination');
   assert.equal((await cdp.evaluate('chrome.runtime.sendMessage({type:"remove-mappings"})', settingsSession)).ok, true);
   const report = { browser: version.product, checks: ['MV3 service worker loaded', 'all nine static profile regexes accepted; ruleset enabled',
-    'historical movie intercepted', 'unresolved fallback rendered', 'fully encoded Japanese movie intercepted',
+    'historical movie intercepted', 'experimental candidate rendered', 'supplied pair exact calculated link requires click', 'fully encoded Japanese movie intercepted',
     'settings cache-clear RPC', 'synthetic verified mapping opens exact watch URL without downloading content',
     'static profile redirect', 'import/remove mapping RPC'], screenshots: ['resolver-light.png', 'resolver-dark.png'] };
   await writeFile(path.join(root, 'dist/browser-smoke.json'), JSON.stringify(report, null, 2) + '\n');

@@ -3,13 +3,14 @@ import { isPpmFilename } from './ppm.js';
 import { mappingKey, exactMatches, isMappingEntry, indexMappings } from './mappings.js';
 import { creatorArchiveUrl, movieArchiveUrl } from './urls.js';
 import { throwIfAborted } from './archive.js';
+import { predictEuropeanDsiLibraryFilename } from './conversion.js';
 
 /** @typedef {{status:string,originalFsid:string,originalFilename:string,kwzFilename:string|null,
  * archiveUrl:string|null,source:string,confidence:string,reason?:string,evidence?:object}} Resolution
  */
 
 /** Browser-independent resolver. Lookup adapters must return {entries: MappingEntry[]}.
- * No endpoint or deterministic conversion is guessed. Current release enables local sources only.
+ * Calculated filenames are experimental candidates and never verified results.
  */
 export class FlipnoteResolver {
   /** @param {{cache:object,bundled?:object[],imported?:object[],lookup?:Function,creatorMetadata?:Function}} options */
@@ -103,12 +104,16 @@ export class FlipnoteResolver {
           unavailable = true;
         }
       }
+      const prediction = !result && !unavailable && predictEuropeanDsiLibraryFilename(fsid, filename);
+      if (prediction) result = { ...base, status: 'candidate', source: 'filename-ticks', confidence: 'experimental',
+        kwzFilename: prediction, archiveUrl: movieArchiveUrl(prediction),
+        reason: 'A possible archive filename was calculated from the original link. Open it to check the match; archive availability and the conversion are not verified for this note.' };
       result ??= { ...base, status: unavailable ? 'unavailable' : 'unresolved',
         reason: unavailable ? 'Archive metadata could not be reached. This does not mean the Flipnote is missing.'
           : 'An exact match could not be verified from the original link. The Flipnote may still be in the creator archive.' };
     }
     throwIfAborted(signal);
-    await this.cache.set(key, result, generation).catch(() => {});
+    if (result.status !== 'candidate') await this.cache.set(key, result, generation).catch(() => {});
     return result;
   }
 }

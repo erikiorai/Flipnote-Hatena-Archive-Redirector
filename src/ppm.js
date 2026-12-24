@@ -26,6 +26,17 @@ export function serializePpmFilename({ macSuffix, random1, random2, edits }) {
  * Never normalize a local name back to an original without metadata. @param {string} name */
 export function isLocalPpmFilename(name) { return typeof name === 'string' && LOCAL.test(name); }
 
+/** Observed DSi Library creation time: OS_TicksToSeconds on the full 13-hex field.
+ * Accepts original and checksum-local names; their first character is irrelevant.
+ * @param {string} filename @returns {number} Seconds since 2000-01-01 UTC.
+ */
+export function ppmFilenameToNintendoTimestamp(filename) {
+  if (!isLocalPpmFilename(filename)) throw new TypeError('Invalid PPM filename');
+  const seconds = BigInt('0x' + filename.slice(7, 20)) * 64n / 33514000n;
+  if (seconds > 0xFFFFFFFFn) throw new RangeError('PPM filename time exceeds uint32');
+  return Number(seconds);
+}
+
 /** @param {string} original @returns {string} Filesystem checksum overwrites the first character. */
 export function toLocalPpmFilename(original) {
   parsePpmFilename(original);

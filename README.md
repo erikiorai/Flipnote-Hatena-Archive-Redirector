@@ -8,10 +8,11 @@ an **exact, verified mapping** opens the corresponding archived movie. Otherwise
 the page shows the original identifiers and a button to explore the creator's
 archive. An unresolved link is never reported as a deleted Flipnote.
 
-**Current limitation:** the bundled mapping database is empty. No supported public
-lookup by original FSID + PPM filename was verified. The two historical movie
-fixtures therefore remain unresolved until independently verified metadata is
-supplied. This release does not claim general automatic movie recovery.
+European `_000` and `_001` names now offer **Try calculated archive link**.
+The formula reproduces three creator-supplied pairs without a lookup table.
+These links require a click: prefix selection across creators and archive
+availability remain unverified. Higher revisions retain the creator fallback.
+The bundled mapping database is empty; no live lookup adapter is enabled.
 
 ## Install
 
@@ -26,8 +27,8 @@ npm run check
 
 Build outputs:
 
-- `dist/flipnote-hatena-redirector-2.0.0-chromium.zip`
-- `dist/flipnote-hatena-redirector-2.0.0-firefox.zip`
+- `dist/flipnote-hatena-redirector-2.1.0-chromium.zip`
+- `dist/flipnote-hatena-redirector-2.1.0-firefox.zip`
 - Unpacked copies in `dist/chromium/` and `dist/firefox/`.
 
 Chrome, Edge and Brave: extract the Chromium ZIP, enable Developer mode on the
@@ -74,18 +75,35 @@ path characters are accepted. Malformed identifiers, channels, arbitrary paths,
 subframes, other hosts and archive URLs are left unchanged. Only the exact
 archive host and canonical `/user/` and `/watch/` destinations are allowed.
 
-## Why filenames cannot simply be converted
+## PPM to DSi Library filename calculation
 
 A KWZ filename encodes a nine-byte author ID and two Nintendo-epoch timestamps.
-An old Hatena URL contains the eight-byte DSi FSID and the PPM filename. Four
-prefixes are documented; a general way to obtain both timestamps from the PPM
-name was **not established**. Random-looking filename fields are not treated as
-timestamps. Encoding known metadata is implemented, but guessing a movie is not.
+The observed conversion combines the entire 13-hex PPM middle field as ticks:
 
-The supplied real-world KWZ vector is verified byte for byte in the tests. It
-contains equal creation/edit timestamps; that observation alone does not prove
-Nintendo always duplicated a PPM timestamp. See [filename formats](docs/filename-format.md)
-and [research findings](docs/research.md).
+```js
+created = Number(BigInt('0x' + ppm.slice(7, 20)) * 64n / 33514000n);
+edited = created + Number(ppm.slice(-3));
+```
+
+For creator `97B11DC009B67471`, prefix `14` followed by the reversed FSID bytes
+gives `147174B609C01DB197`. Append the two timestamps as uint32 little-endian,
+then Nintendo-Base32 encode all 17 bytes. All three supplied names match exactly,
+including checksum-local `S67471_0BFD506701959_001`. The checksum character is
+not used in this calculation. `_001` has edit time one second after creation.
+
+This establishes agreement with two `_000` pairs and one `_001` pair from one
+creator, not a universal region/prefix/revision rule. The low-level function
+accepts an explicit prefix and any three-digit revision for experiments; the UI
+withholds revisions above `_001`. See [the evidence and limitations](docs/research.md).
+
+Compare another supplied pair offline:
+
+```sh
+node tools/analyze-conversion.js 97B11DC009B67471 S67471_0BFD506701959_001 mtiuelneick1fo3kwcwwtbivcvac
+```
+
+The separate real-world KWZ vector is also verified byte for byte in the tests.
+See [filename formats](docs/filename-format.md) for packing and checksum details.
 
 ## Optional offline mappings
 

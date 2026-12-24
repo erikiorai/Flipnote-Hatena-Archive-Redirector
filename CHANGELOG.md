@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 — 2026-12-24
+
+- Reconstruct all three creator-supplied European PPM/KWZ pairs using SDK ticks, without a lookup table.
+- Add experimental calculated links for European `_000`/`_001` notes, opened only by an explicit click.
+- Add an offline comparison tool and document the prefix/revision coverage limits.
+- Correct absolute PPM metadata offsets and test distinct parent/current records.
+
 ## 2.0.0 — 2026-12-24
 
 - Replace the incomplete movie conversion with modular, evidence-based resolution.

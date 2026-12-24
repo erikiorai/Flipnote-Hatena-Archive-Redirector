@@ -16,8 +16,66 @@ obtained. No animations or recordings were downloaded from external services.
 | KFH separates root, parent and current filenames and authors; packed PPM names can survive conversion | [KWZ format wiki](https://github.com/Flipnote-Collective/flipnote-studio-3d-docs/wiki/KWZ-Format), [KwzParser](https://github.com/jaames/flipnote.js/blob/master/src/parsers/KwzParser.ts) | Documented; synthetic metadata parser tests confirm implementation only |
 | The original PPM edit timestamp is stored separately from its filename | [PpmParser](https://github.com/jaames/flipnote.js/blob/master/src/parsers/PpmParser.ts) | Reference implementation; metadata-offset tests |
 | A supported Sudomemo lookup by original FSID + original PPM filename exists | No confirming documentation or successful request obtained | **Not established** |
-| Every converted note duplicates the PPM edit timestamp into both KWZ fields | One supplied filename has equal dates; no independent paired corpus obtained | **Unconfirmed hypothesis** |
-| PPM random fields can deterministically recover the KWZ dates/prefix | No documented formula or adequate paired data obtained | **Not established** |
+| Every converted note has equal KWZ creation/edit timestamps | Supplied `_001` pair has timestamps differing by one second | **Contradicted by this pair** |
+| Full 13-hex PPM field converts to KWZ creation seconds using SDK ticks | Three creator-supplied pairs; independently checked SDK tick macro | **Matches all three pairs; broader applicability unverified** |
+| Edit timestamp equals creation seconds plus decimal revision | Two `_000` pairs and one `_001` pair | **Matches these pairs; higher revisions untested** |
+| All European FSIDs use prefix `14` | Three notes from the same European creator | **Not established across creators** |
+
+## Creator-supplied pairs and the tick formula
+
+The creator supplied these independent filename observations for FSID
+`97B11DC009B67471`. They are regression evidence, not a production mapping table.
+No PPM/KWZ animation files or embedded metadata were obtained for these pairs.
+
+| PPM name | Observed KWZ name | Creation seconds | Edit seconds |
+| --- | --- | ---: | ---: |
+| `D67471_0BE6BE67241BF_000` | `mtiuelneick1fo3301gwsskq0nbn` | 399824573 | 399824573 |
+| `A67471_0C1953B05C6C7_000` | `mtiuelneick1fo2kjc3wtftcdvac` | 406462606 | 406462606 |
+| `S67471_0BFD506701959_001` | `mtiuelneick1fo3kwcwwtbivcvac` | 402786478 | 402786479 |
+
+The first pair suggested treating the **whole** 13-hex middle field as ticks.
+The second pair was supplied after deriving the formula and reproduced it
+without adjustment. The third pair tests a nonhexadecimal checksum-local name
+and a nonzero revision. The checksum character does not affect the calculation.
+The creator currently has no `_002` or higher pair available.
+
+```js
+ticks = BigInt('0x' + ppm.slice(7, 20));
+created = Number(ticks * 64n / 33514000n); // integer floor
+edited = created + Number(ppm.slice(-3));
+```
+
+The SDK provides independent support for the scale: its
+[tick header](https://github.com/ntrtwl/NitroSDK/blob/main/include/nitro/os/common/tick.h)
+defines `OS_TicksToSeconds(tick)` as unsigned tick count times 64 divided by
+`OS_SYSTEM_CLOCK`, aliased to `HW_SYSTEM_CLOCK`. Its
+[hardware header](https://github.com/ntrtwl/NitroSDK/blob/main/include/nitro/hw/common/armArch.h)
+defines `HW_SYSTEM_CLOCK` as **33514000**, separately from
+`HW_CPU_CLOCK_ARM7 = 33513982`. Using the latter gives the wrong result.
+The headers establish the SDK arithmetic; the claim that these filename bits
+are time ticks, and that suffixes adjust edit seconds, is an inference from
+the supplied pairs rather than a documented migration implementation.
+
+Reverse the eight FSID bytes and prepend observed `14` to obtain
+`14 71 74 B6 09 C0 1D B1 97`. Append creation and edit seconds as uint32
+little-endian; encode all 17 bytes using the Nintendo Base32 alphabet.
+For the `_001` pair the final eight bytes are `AE 08 02 18 AF 08 02 18`,
+corresponding to `2012-10-05T21:07:58Z` and `2012-10-05T21:07:59Z`.
+This reproduces all three observed names exactly, without name-specific branches.
+
+`src/conversion.js` implements the calculation; `test/conversion.test.js`
+contains the supplied expected names. `tools/analyze-conversion.js` compares
+another supplied pair, reporting observed/predicted dates and full-name equality.
+It reads the prefix from the supplied KWZ for comparison, so its successful
+comparison cannot establish how to choose a prefix without that observation.
+
+Coverage limits: one European creator, two zero revisions and one revision one.
+These observations cannot distinguish adding the suffix from clamping a zero
+edit offset to one second for any edited note, nor prove behavior for spin-offs,
+clock changes, other creators, other regions or special FSIDs. The predictor
+accepts explicit prefixes for experiments; UI candidates are restricted to
+European `_000`/`_001` names with prefix `14`. They require a click and do not
+assert availability. Higher revisions remain withheld until independently tested.
 
 ## Source review
 
@@ -128,9 +186,9 @@ https://web.archive.org/cdx/search/cdx?url=jkz-dsidata.s3.amazonaws.com/kwz/9784
 ```
 
 It was inaccessible through the web tool; no successful CDX result is claimed.
-No animation content was fetched. Searches for the two original names found
-historical links but no independently verifiable PPM/KWZ pair. No adequate
-multiple-sample paired metadata corpus was obtained in this work.
+No animation content was fetched. Searches for the two historical fixture names
+found links but no independent PPM/KWZ pair. The creator-supplied filename pairs
+above provide additional evidence; a paired binary metadata corpus is still absent.
 
 ## Reproducible checks and open hypotheses
 
@@ -152,11 +210,9 @@ random-field observations. This provides a bounded, offline experiment for
 future authorized samples. Synthetic tests validate offset handling and
 collision behavior; they are not evidence about real Nintendo migrations.
 
-Still unconfirmed: whether either random field encodes RTC ticks or Nintendo
-seconds, which creation/edit field a particular migration selected, whether
-equal timestamps are systematic, and whether migration identifiers depend on
-metadata absent from URLs. No timestamp formula, prefix selection, or search
-over possible timestamps has been introduced.
+Still unconfirmed: whether the tick and revision rules generalize beyond these
+three notes, how prefixes are selected across creators, and whether migration
+identifiers depend on metadata absent from URLs. No timestamp search is used.
 
 ## Browser API research
 
@@ -177,10 +233,8 @@ Native browser checks are recorded in [validation.md](validation.md).
 
 ## Conclusion
 
-Known full KWZ metadata can be encoded exactly offline. A general conversion
-from an old Hatena URL alone was **not established**, and this work does not
-prove mathematical impossibility. Missing verified inputs are the prefix and
-the two filename timestamps, plus evidence tying that particular PPM revision
-to the archived current movie. Trusted exact mappings work; creator identity
-alone, ancestor names, guessed dates and unsupported endpoints do not meet that
-standard. The supplied mapping database is intentionally empty.
+The tick formula and observed prefix reproduce all three supplied European
+filename pairs exactly. This corrects the earlier conclusion that no timestamp
+relationship had been found. A universal conversion and prefix-selection rule
+remain unproven. Trusted exact mappings enable automatic redirects; calculated
+candidates remain explicit user choices. The bundled mapping database is empty.

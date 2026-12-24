@@ -18,6 +18,8 @@ async function resolve(retry = false) {
   $('heading').textContent = 'Recovering your Flipnote…';
   $('status').textContent = 'Searching verified archive mappings…';
   $('explanation').textContent = '';
+  $('candidate').hidden = true;
+  $('candidate').removeAttribute('href');
   $('progress').hidden = false;
   $('retry').hidden = true;
   $('cancel').hidden = false;
@@ -35,7 +37,15 @@ async function resolve(retry = false) {
       navigate(result.archiveUrl);
       return;
     }
-    $('heading').textContent = result.status === 'unavailable' ? 'Archive lookup unavailable'
+    const candidate = result.status === 'candidate' && result.confidence === 'experimental'
+      && result.originalFsid === parsed.fsid && result.originalFilename === parsed.ppmFilename
+      && result.archiveUrl === movieArchiveUrl(result.kwzFilename);
+    if (candidate) {
+      $('candidate').href = result.archiveUrl;
+      $('candidate').hidden = false;
+    }
+    $('heading').textContent = candidate ? 'Calculated archive link available'
+      : result.status === 'unavailable' ? 'Archive lookup unavailable'
       : result.status === 'missing' ? 'Archive reports this Flipnote unavailable'
       : result.status === 'ambiguous' ? 'More than one possible match' : 'Exact Flipnote not resolved';
     $('status').textContent = 'You can still explore the original creator’s archive.';

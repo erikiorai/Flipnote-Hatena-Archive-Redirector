@@ -11,9 +11,10 @@
 }
 ```
 
-`status` is `resolved`, `unresolved`, `unavailable`, `ambiguous`, or `missing`.
+`status` is `resolved`, `candidate`, `unresolved`, `unavailable`, `ambiguous`, or `missing`.
 Cancellation rejects with the abort reason. A resolved result has
-`confidence: 'verified'`; every fallback has `'none'` and no KWZ filename.
+`confidence: 'verified'`; a calculated candidate has `'experimental'` and a KWZ
+filename; other fallbacks have `'none'` and no KWZ filename.
 For fallback results `archiveUrl` is the creator profile; the page requires an
 explicit click. Only `resolved` causes automatic watch navigation.
 
@@ -23,11 +24,14 @@ Strategies are evaluated in this order:
 2. Exact verified bundled/imported metadata, indexed by FSID + PPM filename.
 3. Supported public lookup adapter, **if supplied**.
 4. Creator metadata adapter with exact current-filename evidence, **if supplied**.
-5. No deterministic conversion is enabled: none was validated.
+5. Experimental tick-based filename calculation for European `_000`/`_001`
+   names, using observed prefix `14`; requires a click, never automatic navigation.
 6. User-visible creator fallback.
 
 The shipped background provides **no live adapter** and the bundled database
-starts empty. Imported metadata is the currently available exact-movie strategy.
+starts empty. Imported metadata supplies verified exact-movie resolution;
+calculated candidates offer an additional user-directed route without claiming
+archive presence. They are not cached or promoted into verified mappings.
 Lookup adapter tests use mocks and do not establish that a real API exists.
 No guessed archive endpoints, creator-page scraping, timestamp search or bulk
 network scans are performed. Native archive URLs are constructed locally; data
@@ -81,12 +85,16 @@ Local KWZ files yield `needs-review` until archive evidence is added; no binary
 content is copied into mappings. Checks inspect metadata consistency, not
 animation integrity or cryptographic authenticity.
 
-PPM metadata extraction reads current author at absolute `0x4E`, current name at
-`0x6A`, parent author/name at `0x46`/`0x56`, and signed edit timestamp at `0x9A`.
+PPM metadata extraction reads current author at absolute `0x5E`, current name at
+`0x78`, parent author/name at `0x56`/`0x66`, and signed edit timestamp at `0x9A`.
+These are absolute offsets; wiki metadata offsets are relative to `0x10`.
+The earlier implementation's offsets were incorrect and have been corrected
+against the reference PpmParser, with distinct parent/current fixture records.
 Paired comparisons require exact current FSID **and** name matches. The report
 compares the PPM edit timestamp with both KFH timestamps and records numeric
-random fields for further research. It does not derive a formula or promote a
-pair merely because two dates agree.
+random fields for further research. This report does not promote a pair merely
+because two dates agree. The separate tick predictor is described in
+[research.md](research.md#creator-supplied-pairs-and-the-tick-formula).
 
 ## Caching and transport
 

@@ -72,13 +72,13 @@ try {
     if (resolver) context = resolver.context;
     try { page = await evaluate('({url:location.href,heading:document.querySelector("h1")?.textContent,filename:document.getElementById("filename")?.textContent})'); }
     catch (error) { evaluationError = error.message; await wait(100); continue; }
-    if (page.heading === 'Exact Flipnote not resolved') break;
+    if (page.heading === 'Calculated archive link available') break;
     await wait(100);
   }
   if (!page?.url?.startsWith('moz-extension://')) console.log(JSON.stringify({ page, evaluationError, logs,
     tree: await send('browsingContext.getTree'), diagnostics }, null, 2));
   assert.ok(page?.url?.startsWith('moz-extension://'), JSON.stringify(page));
-  assert.equal(page.heading, 'Exact Flipnote not resolved');
+  assert.equal(page.heading, 'Calculated archive link available');
   assert.equal(page.filename, '00714A_09CEDA85F2B13_001');
   const resolverUrl = new URL(page.url);
   const base = `${resolverUrl.protocol}//${resolverUrl.host}/`;
@@ -95,7 +95,7 @@ try {
   }
   assert.equal(clearStatus, 'Lookup cache cleared.');
   const report = { browser: `${session.capabilities.browserName}/${session.capabilities.browserVersion}`,
-    checks: ['unsigned temporary install', 'MV3 module event page', 'historical movie navigation', 'fallback UI',
+    checks: ['unsigned temporary install', 'MV3 module event page', 'historical movie navigation', 'experimental candidate UI',
       'settings cache-clear button'], network: 'closed proxy; no archive files fetched' };
   await writeFile(path.join(root, 'dist/firefox-smoke.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));

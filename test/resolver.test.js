@@ -15,14 +15,16 @@ test('Verified exact bundled mapping resolves to the complete watch URL', async 
   assert.equal(result.archiveUrl, entry.evidence.archiveUrl);
   assert.equal(result.confidence, 'verified');
 });
-test('Both historical URLs remain unresolved with an empty database', async () => {
+test('Historical URLs are experimental or unresolved with an empty database', async () => {
   const resolver = make({});
   for (const [fsid, name] of [['9ADB9210A000714A', '00714A_09CEDA85F2B13_001'], ['5922B03031CDD5C8', 'CDD5C8_095D7C7D0E8C0_007']]) {
     const result = await resolver.resolveFlipnote(fsid, name);
-    assert.equal(result.status, 'unresolved');
-    assert.equal(result.kwzFilename, null);
-    assert.equal(result.confidence, 'none');
-    assert.match(result.archiveUrl, /\/user\//);
+    assert.equal(result.status, fsid.startsWith('9') ? 'candidate' : 'unresolved');
+    assert.equal(result.confidence, fsid.startsWith('9') ? 'experimental' : 'none');
+    if (!fsid.startsWith('9')) {
+      assert.equal(result.kwzFilename, null);
+      assert.match(result.archiveUrl, /\/user\//);
+    }
   }
 });
 test('Profile-only matches, root/parent matches, unverified flags and forged destinations cannot resolve', async () => {

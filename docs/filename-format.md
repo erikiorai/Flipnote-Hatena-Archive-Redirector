@@ -56,6 +56,16 @@ the FSID's MAC suffix; repaired consoles can have a different current MAC.
 
 Reference: [FSIDs and Filenames](https://github.com/Flipnote-Collective/flipnote-studio-docs/wiki/FSIDs-and-Filenames).
 
+The `random1`/`random2` names above preserve the older parser interface. The full
+`[7,20)` field behaves as one 52-bit tick count in three creator-supplied pairs.
+`ppmFilenameToNintendoTimestamp` computes `floor(ticks * 64 / 33514000)` with
+BigInt, avoiding precision loss in the intermediate product. The divisor is
+the SDK `HW_SYSTEM_CLOCK`, not the physical ARM7 clock `33513982`.
+`predictDsiLibraryFilename` adds the decimal edit count to obtain the second
+timestamp, with an explicit caller-supplied prefix. Only revisions 000/001 from
+one European creator have independent expected outputs here. See
+[the paired evidence](research.md#creator-supplied-pairs-and-the-tick-formula).
+
 ## Nintendo Base32 and KWZ filenames
 
 Alphabet: `cwmfjordvegbalksnthpyxquiz012345`. Most-significant bits are encoded
