@@ -133,8 +133,10 @@ injection and avoiding transmission to a remote resolver.
 The listener is observational, not network-blocking; original navigation may
 begin before the replacement. Chromium rejected full exact-movie DNR regexes
 with `memoryLimitExceeded` during real-browser validation. Nine small static
-profile rules were accepted. Host permissions are restricted to the two exact
-historical hosts; `requestDomains` is also set. The shared URL parser independently
+profile rules were accepted. The navigation listener remains restricted to the
+two historical hosts; `requestDomains` is also set. Forum support additionally
+requests Nintendo Life forum and archive embed access, as described in
+[forum-embeds.md](forum-embeds.md). The shared URL parser independently
 rejects subdomain tricks, credentials, nondefault ports and unsupported schemes.
 
 The resolver page independently validates canonical archive destinations before

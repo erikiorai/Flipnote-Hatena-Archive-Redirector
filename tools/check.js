@@ -20,5 +20,6 @@ assert.equal(manifest.manifest_version, 3);
 validateMappingDatabase(JSON.parse(await readFile(path.join(root, 'data/mappings.json'), 'utf8')));
 assert.deepEqual(JSON.parse(await readFile(path.join(root, 'rules/profiles.json'), 'utf8')), staticRedirectRules());
 for (const file of ['frog.png', manifest.background.service_worker, manifest.options_ui.page,
+  ...(manifest.content_scripts ?? []).flatMap(entry => [...(entry.js ?? []), ...(entry.css ?? [])]),
   ...manifest.web_accessible_resources.flatMap(entry => entry.resources)]) await readFile(path.join(root, file));
 console.log(`Checked ${files.length} JavaScript files, manifest resources, mapping schema and generated profile rules.`);

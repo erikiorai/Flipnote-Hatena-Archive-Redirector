@@ -1,10 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Flipnote Hatena Redirector",
-  "version": "2.1.0",
+  "version": "2.2.2",
   "description": "Restore old Flipnote Hatena links using verified archive mappings.",
   "permissions": ["declarativeNetRequestWithHostAccess", "storage", "webNavigation"],
-  "host_permissions": ["*://flipnote.hatena.com/*", "*://ugomemo.hatena.ne.jp/*"],
+  "host_permissions": ["*://flipnote.hatena.com/*", "*://ugomemo.hatena.ne.jp/*", "https://www.nintendolife.com/forums/*", "https://archive.sudomemo.net/watch/embed/*"],
+  "content_scripts": [{
+    "matches": ["https://www.nintendolife.com/forums/*"],
+    "js": ["ui/forum.js"],
+    "css": ["ui/forum.css"],
+    "run_at": "document_idle"
+  }],
   "background": { "service_worker": "background.js", "type": "module" },
   "declarative_net_request": {
     "rule_resources": [{ "id": "profiles", "enabled": true, "path": "rules/profiles.json" }]

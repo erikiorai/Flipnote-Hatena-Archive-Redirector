@@ -1,0 +1,89 @@
+# Nintendo Life forum tags
+
+The content script runs only in the top frame of HTTPS
+`www.nintendolife.com/forums/*`. It recognizes case-insensitive
+`[flipnote:<16-hex FSID>:<24-character original PPM name>]` and
+`[ugomemo:<FSID>:<PPM>]` text. Surrounding text is preserved; code/pre blocks,
+anchors, form controls and editable content are excluded. MutationObserver
+handles added posts and changed text nodes; generated widgets are excluded
+from scanning. Tags split across separate HTML text nodes are not combined.
+
+Each widget retains the original tag, an accessible iframe title and a creator
+archive link. IntersectionObserver starts checks when widgets approach the
+viewport. Players use the requested `/watch/embed/<KWZ>` route, width 512,
+height 429, `scrolling="no"` and `frameborder="0"`, with responsive maximum width.
+
+## Resolution and HTTP results
+
+The content script sends only FSID/name pairs. Background messages are limited
+to the extension's top-frame forum content script; forum messages cannot import
+mappings or clear settings. URLs are built and validated internally.
+
+Reviewed exact mappings win. Otherwise European prefix 14 and American prefix
+12 calculations are experimental candidates for revisions 000/001. American
+prefix selection uses the earlier American KWZ vector as a limited observation,
+not an independently confirmed match for the requested forum example. Japanese
+IDs, higher revisions and ambiguous exact records use the creator fallback.
+HTTP 200 confirms only availability of the calculated URL, not movie identity.
+The regular historical-link resolver retains its existing European-only policy.
+
+HEAD results:
+
+| Result | Widget behavior |
+| --- | --- |
+| 200, no detected framing restriction | Load archive player; show calculated label when applicable |
+| 404 | Compact “This Flipnote was not found” card, creator link and watch link |
+| X-Frame-Options DENY/SAMEORIGIN, or restrictive CSP frame-ancestors | Local card explanation and watch link in a new tab |
+| 403/405/429/5xx, timeout or network failure without detected framing policy | Lookup-unavailable explanation and watch link in a new tab |
+| Unsupported/ambiguous identifiers | Local explanation and creator archive link |
+
+Fallback cards use locally constructed DOM and a packaged content stylesheet,
+with no remote player loaded. They avoid the empty 429-pixel frame on failure.
+Headers, badges, descriptions, action buttons and the original-tag disclosure
+have scoped CSS, light/dark colors, keyboard focus rings and a narrow layout.
+Watch links use normal `/watch/<KWZ>` URLs, `target="_blank"` and
+`rel="noopener noreferrer"`. They appear outside the player, so they
+remain usable if HEAD and GET differ or the parent site's CSP blocks framing.
+No framing headers, CSP or browser protections are removed. A redirect during
+HEAD is treated as an unavailable check rather than following an arbitrary URL.
+
+An enforcing CSP frame-ancestors rule takes precedence over X-Frame-Options.
+Host wildcards, default/wildcard ports and scheme sources are considered;
+unsupported syntax and path-dependent policies are left to native browser
+enforcement rather than rejected by a partial parser. The first repeated
+directive wins within one CSP policy; separate policies intersect. Obsolete
+or nonblocking X-Frame-Options values do not create an extension-side block.
+HTTP error responses still cannot be promoted to successful player checks.
+
+The checks are serialized at least two seconds apart, timeout after eight
+seconds, deduplicate concurrent URLs and hold at most 32 pending checks.
+An in-memory cache holds at most 256 results: five minutes normally, 30 seconds
+for unavailable responses. It is not stored in browser storage or synchronized.
+HEAD requests omit cookies and referrers and fetch no body. A loaded iframe
+uses normal browser site/cookie policies; no autoplay permission is added.
+
+## Firefox framing report
+
+On 2026-12-24, a metadata-only HEAD check for the calculated example URL returned
+HTTP 403 with `Cf-Mitigated: challenge` and `X-Frame-Options: SAMEORIGIN`.
+That challenge response cannot be embedded on Nintendo Life. This does not
+establish that the real player always forbids embeds or that the note is missing.
+The fallback opens the watch page outside the iframe, where ordinary archive
+access checks can be completed by the user. It never retries a blocked player
+inside the same frame.
+
+References: [MDN X-Frame-Options](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options)
+and [CSP frame-ancestors](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors).
+
+## Validation boundaries
+
+Unit tests cover URL allowlists, mappings/candidate precedence, HEAD classification,
+framing headers, deduplication and cache expiry. Edge's isolated test serves a
+synthetic Nintendo Life page and mocks the extension worker's HEAD responses.
+It checks both tag aliases, actual content-script injection, dynamic text,
+surrounding text preservation, excluded controls, 200/404 responses and the
+SAMEORIGIN challenge fallback. A permitted CSP with a wildcard port overrides
+SAMEORIGIN in the pre-check. Light, dark and mobile card screenshots were captured
+and reviewed. DNS remains blocked; no animation is downloaded.
+The live forum/player could not be verified through the web tool. These checks
+do not establish live note availability or playback compatibility.

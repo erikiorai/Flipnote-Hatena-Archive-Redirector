@@ -20,21 +20,25 @@ content; they do not touch the user's normal browser profile.
   documentation. No mandatory external dependencies or backend.
 - Tick-based experimental filename reconstruction, an explicit calculated-link
   button, and an offline pair comparison command. No hardcoded movie mappings.
+- Nintendo Life tag replacement, lazy archive players, HTTP 404 cards and
+  framing-policy-aware new-tab fallbacks. See [forum-embeds.md](forum-embeds.md).
 
 ## 2. Experimentally checked
 
-`node --test`: **43 passed, 0 failed, 0 skipped** on Node 26.13.0. Tests cover the
+`node --test`: **50 passed, 0 failed, 0 skipped** on Node 26.13.0. Tests cover the
 supplied 17-byte KWZ vector, 513 Base32 round-trip lengths, all four prefix
 candidates, eight special IDs, filename boundaries, timestamp bounds, malformed
 and encoded URLs, collisions, incorrect ancestry matches, cache expiry/clearing
 races, cancellation, deduplication, mocked HTTP errors/timeouts/rate limits,
 metadata offsets, database merging, ZIP structures, all three creator-supplied
 PPM/KWZ pairs, SDK rounding, checksum independence, and experimental status.
+Forum tests cover sender/URL restrictions, HEAD status classification, framing
+policies, deduplication, cache expiry and exact-mapping precedence.
 
 `node tools/check.js`: syntax, manifest resources, database schema and generated
 profile rules checked. `node tools/build.js`: separate browser directories and
 ZIPs generated. Independent Python `zipfile` validation passed for both ZIPs:
-22 packaged files each, no CRC errors, and the expected browser-specific
+26 packaged files each, no CRC errors, and the expected browser-specific
 background manifests. The writer preserves identical existing ZIPs and writes
 changed ZIPs through a temporary file before replacement.
 
@@ -50,6 +54,13 @@ Real **Edge 159.0.4402.78**, via the packaged Chromium build:
 - Synthetic verified metadata caused the exact expected `/watch/` destination;
   static profile navigation caused the expected `/user/` destination.
 - Light and dark screenshots captured (the initial release was visually reviewed).
+- A synthetic Nintendo Life forum page exercised actual content-script injection,
+  both tag aliases, dynamic text, surrounding text preservation and excluded
+  code/textarea controls. HEAD responses were mocked in the isolated worker.
+  HTTP 200 loaded the player, 404 displayed the compact missing card, and a
+  SAMEORIGIN challenge produced a new-tab watch link without loading that frame.
+  A permitting CSP with a wildcard port overrode SAMEORIGIN in the pre-check.
+  Styled light/dark/mobile fallback screenshots were captured and reviewed.
 
 Real **Firefox 162.0.2**, via the packaged Firefox build:
 
@@ -111,6 +122,10 @@ See [research.md](research.md) for the actual source/access evidence.
   Hatena navigation may start before tab replacement.
 - Live metadata/route availability and service contracts need operator-supported
   access before adding an online adapter.
+- A live embed HEAD check returned a Cloudflare 403 challenge with SAMEORIGIN.
+  Live forum playback remains unverified; the new-tab fallback respects this
+  response. The Firefox runtime check covers installation and existing resolver
+  handling, not the new forum content script; the full forum flow was tested in Edge.
 - Contributor evidence must be independently reviewed. Schema validation checks
   consistency, not authenticity. Local candidates cannot assert archive presence.
 - Firefox ZIP is unsigned: temporary installation works; permanent installation

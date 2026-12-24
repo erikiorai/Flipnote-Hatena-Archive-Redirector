@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.2 — 2026-12-24
+
+- Replace Nintendo Life `[flipnote:FSID:PPM]` and `[ugomemo:FSID:PPM]` text with archive players.
+- Scan added posts, load visible embeds, retain original tags and creator links.
+- Check exact embed URLs with bounded, rate-limited HEAD requests; distinguish 404 from network failures.
+- Respect framing restrictions and offer watch links in new tabs, including Cloudflare challenge responses.
+- Add experimental American `_000`/`_001` forum candidates and preserve reviewed-mapping precedence.
+- Add forum tests and a mocked end-to-end content-script check in Edge.
+- Add compact responsive forum cards with light/dark styling and clear action buttons.
+- Honor CSP wildcard/port permissions and duplicate-directive precedence; defer uncertain syntax to the browser.
+
 ## 2.1.0 — 2026-12-24
 
 - Reconstruct all three creator-supplied European PPM/KWZ pairs using SDK ticks, without a lookup table.

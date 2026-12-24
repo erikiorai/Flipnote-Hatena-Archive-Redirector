@@ -27,8 +27,8 @@ npm run check
 
 Build outputs:
 
-- `dist/flipnote-hatena-redirector-2.1.0-chromium.zip`
-- `dist/flipnote-hatena-redirector-2.1.0-firefox.zip`
+- `dist/flipnote-hatena-redirector-2.2.2-chromium.zip`
+- `dist/flipnote-hatena-redirector-2.2.2-firefox.zip`
 - Unpacked copies in `dist/chromium/` and `dist/firefox/`.
 
 Chrome, Edge and Brave: extract the Chromium ZIP, enable Developer mode on the
@@ -105,6 +105,32 @@ node tools/analyze-conversion.js 97B11DC009B67471 S67471_0BFD506701959_001 mtiue
 The separate real-world KWZ vector is also verified byte for byte in the tests.
 See [filename formats](docs/filename-format.md) for packing and checksum details.
 
+## Nintendo Life forum embeds
+
+On `https://www.nintendolife.com/forums/*`, tags such as
+`[flipnote:53D621301E22CF87:22CF87_09096162F6ECE_001]` and
+`[ugomemo:FSID:PPM_FILENAME]` become 512×429 archive iframe players.
+Newly inserted forum posts are scanned too. Code blocks, links and editable
+fields retain their original text. The original tag is retained in a disclosure.
+
+Visible embeds are checked with a background HEAD request before loading.
+A 200 loads `/watch/embed/<KWZ>`; a 404 shows **This Flipnote was not found**
+in a compact fallback card. The creator archive link remains available in either case.
+403, 405, timeouts and network errors offer a watch link in a new tab and do not
+claim the note is missing. Framing restrictions (`X-Frame-Options` or CSP) show
+a new-tab fallback instead of loading the blocked frame. A watch link remains
+outside every calculated player in case the GET response differs from HEAD.
+Cards include status badges, watch/creator buttons and responsive light/dark styling.
+CSP permissions take precedence over X-Frame-Options; wildcard host and port rules
+are checked, while uncertain source syntax is left to the browser.
+A calculated URL's 404 only describes that URL.
+
+Reviewed mappings take precedence. Otherwise, European prefix `14` and American
+prefix `12` calculations are offered for `_000`/`_001` notes, labelled calculated.
+American prefix selection across creators is experimental; HTTP 200 confirms
+URL availability, not correspondence to the original note. Unsupported notes
+retain the creator fallback. See [forum behavior and permissions](docs/forum-embeds.md).
+
 ## Optional offline mappings
 
 Use only files you own, were given access to, or are explicitly authorized to
@@ -131,7 +157,9 @@ Import the reviewed database from the extension's **Settings** page, or replace
 
 No analytics, telemetry, account, remote JavaScript or mandatory backend. The
 extension does not read browser history or scan other sites. It observes
-navigation only on the two historical hosts and changes main-frame tabs only.
+navigation on the two historical hosts and changes main-frame tabs only.
+On Nintendo Life forum pages, a content script reads matching Flipnote tags
+and replaces them with players or fallback cards. It does not read other sites.
 Full visited URLs are not written to extension storage. The resolver temporarily
 keeps the original link in its own tab URL for display/copy/retry; ordinary browser
 history behavior still applies.
@@ -141,8 +169,12 @@ for five minutes, and archive failures for 30 seconds. Cache entries contain
 identifiers, results and evidence, so they can reveal which identifiers were
 looked up. Cache storage is capped at 512 records. Settings provides **Clear
 lookup cache** and a separate **Remove imported mappings** option. Nothing syncs
-to a remote account. This release makes no live metadata lookup requests. Opening
-an archive profile/movie is an ordinary visit subject to that site's privacy policy.
+to a remote account. No live original-filename metadata lookup API is enabled.
+Visible forum embeds send rate-limited HEAD requests to the archive embed URL;
+these omit cookies and referrers. Results are held in a bounded in-memory cache.
+Successful checks load the archive iframe as a normal browser visit, which can
+send archive cookies; normal browser tracking protections apply. Opening archive
+profiles, watch pages and players is subject to that site's privacy policy.
 
 ## Contribute and verify
 

@@ -3,10 +3,13 @@ import { HATENA_HOSTS } from './src/urls.js';
 import { ResolutionCache } from './src/cache.js';
 import { FlipnoteResolver } from './src/resolver.js';
 import { validateMappingDatabase } from './src/mappings.js';
+import { isNintendoLifeForum, resolveForumEmbed } from './src/forum.js';
+import { EmbedProbe } from './src/embed-probe.js';
 const api = globalThis.browser ?? globalThis.chrome;
 const storage = api.storage.local;
 let state;
 const requests = new Map();
+const embedProbe = new EmbedProbe();
 
 api.webNavigation.onBeforeNavigate.addListener(details => {
   const destination = navigationDestination(details, api.runtime.getURL(''));
@@ -26,11 +29,19 @@ async function getState() {
   return state;
 }
 
-/** Only internal packaged UI pages may invoke privileged operations. */
+/** Forum content scripts may only resolve embeds; settings remain internal. */
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const base = api.runtime.getURL('');
   const page = sender.url?.split(/[?#]/)[0];
-  if (sender.id !== api.runtime.id || ![base + 'resolver.html', base + 'options.html'].includes(page)) return false;
+  if (sender.id !== api.runtime.id) return false;
+  const forum = sender.frameId === 0 && isNintendoLifeForum(sender.url);
+  if (forum) {
+    if (message?.type !== 'forum-embed') return false;
+    getState().then(current => resolveForumEmbed(current.resolver, embedProbe, message.fsid, message.filename))
+      .then(value => sendResponse({ ok: true, value }), error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+  if (![base + 'resolver.html', base + 'options.html'].includes(page)) return false;
   const requestKey = `${sender.tab?.id ?? 'options'}:${message?.requestId}`;
   const handle = async () => {
     const current = await getState();

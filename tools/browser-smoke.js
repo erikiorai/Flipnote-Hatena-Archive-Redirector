@@ -20,10 +20,15 @@ class Cdp {
     this.pending = new Map();
     this.errors = [];
     this.requests = [];
+    this.interceptors = new Map();
     socket.addEventListener('message', event => {
       const message = JSON.parse(event.data);
       if (message.method === 'Runtime.exceptionThrown' || message.method === 'Runtime.consoleAPICalled') this.errors.push(message.params);
       if (message.method === 'Network.requestWillBeSent') this.requests.push(message.params.request.url);
+      if (message.method === 'Fetch.requestPaused') {
+        const handler = this.interceptors.get(message.sessionId);
+        if (handler) handler(message.params).catch(error => this.errors.push({ interceptionError: error.message }));
+      }
       const pending = this.pending.get(message.id);
       if (pending) {
         this.pending.delete(message.id);
@@ -151,10 +156,103 @@ try {
   for (let attempt = 0; attempt < 60 && !cdp.requests.includes(expectedProfile); attempt++) await wait(100);
   assert.ok(cdp.requests.includes(expectedProfile), 'Static profile rule should preserve the creator destination');
   assert.equal((await cdp.evaluate('chrome.runtime.sendMessage({type:"remove-mappings"})', settingsSession)).ok, true);
+  // Serve a synthetic forum document and HEAD responses; never fetch live forum/media content.
+  // Chromium doesn't expose these extension-worker fetches through Fetch interception.
+  // Mock only HEAD in the isolated worker; bundled-file requests retain native fetch.
+  await cdp.evaluate(`(() => {
+    const nativeFetch = globalThis.fetch.bind(globalThis);
+    globalThis.forumHeadChecks = [];
+    globalThis.fetch = async (input, options) => {
+      if (options?.method !== 'HEAD') return nativeFetch(input, options);
+      const url = String(input);
+      globalThis.forumHeadChecks.push(url);
+      const status = url.endsWith('mtiuelneick1fo2kjc3wtftcdvac') ? 404
+        : url.endsWith('mtiuelneick1fo3301gwsskq0nbn') ? 403 : 200;
+      const headers = status === 403 ? {'X-Frame-Options':'SAMEORIGIN'}
+        : status === 200 ? {'X-Frame-Options':'SAMEORIGIN', 'Content-Security-Policy':'frame-ancestors https://www.nintendolife.com:*'} : {};
+      return new Response(null, {status, headers});
+    };
+  })()`, workerSession);
+  const forumTarget = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId: forumSession } = await cdp.send('Target.attachToTarget', { targetId: forumTarget.targetId, flatten: true });
+  await cdp.send('Page.enable', {}, forumSession);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 2000, deviceScaleFactor: 1, mobile: false }, forumSession);
+  const americanToken = '[flipnote:53D621301E22CF87:22CF87_09096162F6ECE_001]';
+  const missingToken = '[ugomemo:97B11DC009B67471:A67471_0C1953B05C6C7_000]';
+  const forumHtml = `<html><body><p id="success">Before ${americanToken} after</p><p id="missing">${missingToken}</p><code>${americanToken}</code><textarea>${missingToken}</textarea><p id="dynamic"></p></body></html>`;
+  cdp.interceptors.set(forumSession, async ({ requestId }) => {
+    await cdp.send('Fetch.fulfillRequest', { requestId, responseCode: 200,
+      responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }],
+      body: Buffer.from(forumHtml).toString('base64') }, forumSession);
+  });
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: 'https://www.nintendolife.com/*' }] }, forumSession);
+  await cdp.send('Page.navigate', { url: 'https://www.nintendolife.com/forums/ds/synthetic-extension-test' }, forumSession);
+  let forumPage;
+  for (let attempt = 0; attempt < 120; attempt++) {
+    forumPage = await cdp.evaluate(`({frames:document.querySelectorAll('[data-flipnote-archive] iframe').length,
+      src:document.querySelector('#success iframe')?.getAttribute('src'),
+      state:document.querySelector('#success [data-flipnote-archive]')?.dataset.state,
+      missing:document.querySelector('#missing .fna-panel')?.textContent,
+      code:document.querySelector('code')?.textContent, textarea:document.querySelector('textarea')?.value,
+      surrounding:document.querySelector('#success')?.textContent})`, forumSession);
+    if (forumPage.src && forumPage.missing?.includes('returned 404')) break;
+    await wait(100);
+  }
+  assert.equal(forumPage.frames, 2);
+  assert.match(forumPage.src ?? '', /^https:\/\/archive\.sudomemo\.net\/watch\/embed\//,
+    JSON.stringify({ forumPage, errors: cdp.errors }));
+  assert.match(forumPage.missing, /This Flipnote was not found/);
+  assert.equal(forumPage.state, 'available');
+  assert.equal(forumPage.code, americanToken);
+  assert.equal(forumPage.textarea, missingToken);
+  assert.ok(forumPage.surrounding.startsWith('Before ') && forumPage.surrounding.endsWith(' after'));
+  const unavailableToken = '[flipnote:97B11DC009B67471:D67471_0BE6BE67241BF_000]';
+  await cdp.evaluate(`document.getElementById('dynamic').textContent=${JSON.stringify(unavailableToken)}`, forumSession);
+  for (let attempt = 0; attempt < 80; attempt++) {
+    forumPage = await cdp.evaluate('document.querySelector("#dynamic [data-flipnote-archive]")?.dataset.state', forumSession);
+    if (forumPage === 'blocked') break;
+    await wait(100);
+  }
+  assert.equal(forumPage, 'blocked');
+  const outsideWatch = await cdp.evaluate('document.querySelector("#dynamic .fna-primary")?.href', forumSession);
+  assert.equal(outsideWatch, 'https://archive.sudomemo.net/watch/mtiuelneick1fo3301gwsskq0nbn');
+  const widget = await cdp.evaluate(`(() => {
+    const card = document.querySelector('#dynamic .fna-card');
+    const watch = card.querySelector('.fna-primary');
+    const rect = card.getBoundingClientRect();
+    return {display:getComputedStyle(card).display, borderRadius:getComputedStyle(card).borderRadius,
+      target:watch.target, frameHidden:card.querySelector('iframe').hidden,
+      height:rect.height, width:rect.width};
+  })()`, forumSession);
+  assert.equal(widget.display, 'block');
+  assert.equal(widget.borderRadius, '14px');
+  assert.equal(widget.target, '_blank');
+  assert.equal(widget.frameHidden, true);
+  assert.ok(widget.height < 429, 'Fallback should be a compact card, not an empty player');
+  async function captureForum(name, scheme, width) {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }, forumSession);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 2000, deviceScaleFactor: 1, mobile: false }, forumSession);
+    const clip = await cdp.evaluate(`(() => {
+      const rect = document.querySelector('#dynamic .fna-card').getBoundingClientRect();
+      return {x:rect.x+scrollX,y:rect.y+scrollY,width:rect.width,height:rect.height,scale:1};
+    })()`, forumSession);
+    assert.ok(clip.width <= width, 'Card must fit narrow viewports');
+    const shot = await cdp.send('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true }, forumSession);
+    await writeFile(path.join(root, 'dist', name), Buffer.from(shot.data, 'base64'));
+  }
+  await captureForum('forum-card-light.png', 'light', 1100);
+  await captureForum('forum-card-dark.png', 'dark', 1100);
+  await captureForum('forum-card-mobile.png', 'light', 360);
+  assert.equal((await cdp.evaluate('globalThis.forumHeadChecks', workerSession)).length, 3);
+  assert.ok(!cdp.errors.some(error => error.interceptionError), JSON.stringify(cdp.errors));
   const report = { browser: version.product, checks: ['MV3 service worker loaded', 'all nine static profile regexes accepted; ruleset enabled',
     'historical movie intercepted', 'experimental candidate rendered', 'supplied pair exact calculated link requires click', 'fully encoded Japanese movie intercepted',
     'settings cache-clear RPC', 'synthetic verified mapping opens exact watch URL without downloading content',
-    'static profile redirect', 'import/remove mapping RPC'], screenshots: ['resolver-light.png', 'resolver-dark.png'] };
+    'static profile redirect', 'import/remove mapping RPC', 'forum flipnote/ugomemo tags become iframes',
+    'allowed CSP overrides SAMEORIGIN and loads embed; 404 renders missing card',
+    'dynamic forum text detected; SAMEORIGIN challenge uses new-tab fallback without loading blocked iframe',
+    'code/textarea and surrounding forum text preserved', 'compact styled card; responsive light/dark screenshots'],
+    screenshots: ['resolver-light.png', 'resolver-dark.png', 'forum-card-light.png', 'forum-card-dark.png', 'forum-card-mobile.png'] };
   await writeFile(path.join(root, 'dist/browser-smoke.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
   await cdp.send('Browser.close').catch(() => {});

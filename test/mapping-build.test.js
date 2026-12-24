@@ -89,7 +89,11 @@ test('Browser distributions use separate MV3 background implementations and mini
   assert.equal(chromium.background.service_worker, 'background.js');
   assert.ok(!firefox.permissions.includes('webRequestBlocking'));
   assert.ok(!chromium.permissions.includes('tabs'));
-  assert.equal(chromium.host_permissions.length, 2);
+  assert.deepEqual(chromium.host_permissions, ['*://flipnote.hatena.com/*', '*://ugomemo.hatena.ne.jp/*',
+    'https://www.nintendolife.com/forums/*', 'https://archive.sudomemo.net/watch/embed/*']);
+  assert.deepEqual(chromium.content_scripts[0].matches, ['https://www.nintendolife.com/forums/*']);
+  assert.deepEqual(chromium.content_scripts[0].js, ['ui/forum.js']);
+  assert.deepEqual(chromium.content_scripts[0].css, ['ui/forum.css']);
   assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions.required, ['none']);
 });
 test('ZIP writer emits valid deterministic deflated records and central-directory offsets', () => {

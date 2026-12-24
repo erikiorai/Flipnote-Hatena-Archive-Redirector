@@ -1,0 +1,39 @@
+[data-flipnote-archive].fna-card {
+  --fna-paper:#fff; --fna-panel:#f3f6f1; --fna-ink:#24362b; --fna-muted:#53645a;
+  --fna-line:#d8e2d5; --fna-accent:#285b37; --fna-button-ink:#fff;
+  display:block; width:512px; max-width:100%; margin:16px 0; overflow:hidden;
+  border:1px solid var(--fna-line); border-radius:14px; background:var(--fna-paper);
+  color:var(--fna-ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-shadow:0 3px 14px #142b1a0a; text-align:left; color-scheme:light dark;
+}
+.fna-card *, .fna-card *::before, .fna-card *::after { box-sizing:border-box; }
+.fna-card [hidden] { display:none !important; }
+.fna-card .fna-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 20px; border-bottom:1px solid var(--fna-line); }
+.fna-card .fna-brand { font-size:11px; font-weight:800; letter-spacing:1.5px; color:var(--fna-accent); }
+.fna-card .fna-badge { padding:4px 7px; border:1px solid var(--fna-line); border-radius:5px; font:700 9px/1.4 system-ui,sans-serif; letter-spacing:.6px; white-space:nowrap; color:var(--fna-muted); }
+.fna-card .fna-panel { display:block; padding:24px 24px 22px; background:var(--fna-panel); }
+.fna-card .fna-icon { display:grid; place-items:center; width:34px; height:34px; margin-bottom:15px; border:1px solid var(--fna-line); border-radius:9px; background:var(--fna-paper); color:var(--fna-accent); font:600 22px/1 system-ui,sans-serif; }
+.fna-card .fna-heading { display:block; margin-bottom:8px; color:var(--fna-ink); font-size:20px; font-weight:750; line-height:1.3; letter-spacing:-.4px; }
+.fna-card .fna-message { display:block; color:var(--fna-muted); font-size:13px; line-height:1.65; }
+.fna-card .fna-player { display:block; width:100%; max-width:512px; height:429px; border:0; background:#111; }
+.fna-card .fna-note { display:block; margin:0; padding:12px 20px 0; color:var(--fna-muted); font-size:11px; line-height:1.5; }
+.fna-card .fna-note:empty { display:none; }
+.fna-card .fna-actions { display:flex; flex-wrap:wrap; gap:8px; padding:16px 20px; }
+.fna-card a.fna-button { display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 13px; border:1px solid var(--fna-line); border-radius:7px; background:var(--fna-paper); color:var(--fna-ink); font:650 12px/1.5 system-ui,sans-serif; text-decoration:none; box-shadow:none; }
+.fna-card a.fna-primary { border-color:var(--fna-accent); background:var(--fna-accent); color:var(--fna-button-ink); }
+.fna-card a.fna-button:hover { filter:brightness(.93); text-decoration:none; }
+.fna-card :focus-visible { outline:3px solid #2788c4; outline-offset:3px; }
+.fna-card .fna-original { display:block; margin:0; padding:12px 20px; border-top:1px solid var(--fna-line); color:var(--fna-muted); font-size:11px; }
+.fna-card .fna-original summary { cursor:pointer; font:600 11px/1.5 system-ui,sans-serif; }
+.fna-card .fna-token { display:block; padding-top:9px; overflow-wrap:anywhere; color:var(--fna-muted); font:11px/1.6 ui-monospace,monospace; }
+@media(prefers-color-scheme:dark) {
+  [data-flipnote-archive].fna-card { --fna-paper:#202922; --fna-panel:#18221c; --fna-ink:#edf3e9; --fna-muted:#b1c2b1; --fna-line:#3b4e3e; --fna-accent:#a5d6a1; --fna-button-ink:#18281c; }
+}
+@media(max-width:420px) {
+  .fna-card .fna-header { padding:12px 14px; gap:7px; }
+  .fna-card .fna-brand { font-size:10px; letter-spacing:1px; }
+  .fna-card .fna-badge { font-size:8px; }
+  .fna-card .fna-panel { padding:20px 16px; }
+  .fna-card .fna-actions, .fna-card .fna-original { padding:12px 14px; }
+  .fna-card .fna-note { padding:12px 14px 0; }
+}
