@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Recover your Flipnote · Flipnote Hatena Redirector</title>
+  <link rel="stylesheet" href="ui/style.css">
+  <script type="module" src="ui/resolver.js"></script>
+</head>
+<body>
+  <main class="console">
+    <header><img src="frog.png" width="32" height="32" alt=""><span>Flipnote Hatena Redirector</span><span class="tag">ARCHIVE</span></header>
+    <section class="screen" aria-labelledby="heading">
+      <p class="eyebrow">A little piece of DSi history</p>
+      <h1 id="heading">Recovering your Flipnote…</h1>
+      <p id="status" role="status" aria-live="polite">Reading original Hatena information…</p>
+      <progress id="progress" aria-label="Resolving the original Flipnote"></progress>
+      <dl id="identifiers" hidden>
+        <dt>Creator FSID</dt><dd id="fsid"></dd>
+        <dt>Original PPM filename</dt><dd id="filename"></dd>
+      </dl>
+      <p id="explanation"></p>
+      <div class="actions">
+        <a id="creator" class="button primary" hidden>Open creator archive</a>
+        <button id="copy" hidden>Copy original URL</button>
+        <button id="retry" hidden>Retry</button>
+        <button id="cancel" hidden>Cancel lookup</button>
+      </div>
+      <p id="copy-status" role="status" aria-live="polite"></p>
+      <textarea id="copy-manual" aria-label="Original URL for manual copying" readonly hidden></textarea>
+    </section>
+    <footer><span>Preserve the memory. Find the right Flipnote.</span><a href="options.html">Settings</a></footer>
+  </main>
+</body>
+</html>

@@ -1,81 +1,72 @@
-// background.js (Service Worker)
+import { navigationDestination } from './src/redirect.js';
+import { HATENA_HOSTS } from './src/urls.js';
+import { ResolutionCache } from './src/cache.js';
+import { FlipnoteResolver } from './src/resolver.js';
+import { validateMappingDatabase } from './src/mappings.js';
+const api = globalThis.browser ?? globalThis.chrome;
+const storage = api.storage.local;
+let state;
+const requests = new Map();
 
-function encode_base32_custom(data_bytes) {
-    const alphabet = "cwmfjordvegbalksnthpyxquiz012345"
-    let bits = Array.from(data_bytes).map(byte => byte.toString(2).padStart(8, '0')).join('');
-    while (bits.length % 5 !== 0) {
-        bits += '0';
-    }
-    let result = '';
-    for (let i = 0; i < bits.length; i += 5) {
-        result += alphabet[parseInt(bits.slice(i, i + 5), 2)];
-    }
-    return result;
+api.webNavigation.onBeforeNavigate.addListener(details => {
+  const destination = navigationDestination(details, api.runtime.getURL(''));
+  if (destination) api.tabs.update(details.tabId, { url: destination }).catch(() => {});
+}, { url: HATENA_HOSTS.map(hostEquals => ({ hostEquals, schemes: ['http', 'https'] })) });
+
+async function getState() {
+  state ??= (async () => {
+    const response = await fetch(api.runtime.getURL('data/mappings.json'));
+    if (!response.ok) throw new Error('Bundled mapping database unavailable');
+    const bundled = validateMappingDatabase(await response.json());
+    const { importedMappings } = await storage.get('importedMappings');
+    const imported = importedMappings ? validateMappingDatabase(importedMappings) : { revision: 'none', entries: [] };
+    const cache = new ResolutionCache(storage, `${bundled.revision}:${imported.revision}`);
+    return { cache, resolver: new FlipnoteResolver({ cache, bundled: bundled.entries, imported: imported.entries }) };
+  })().catch(error => { state = null; throw error; });
+  return state;
 }
 
-function convert2kwz(flipnotename, fsid) {
-    const prefix_byte = 0x14
-    // Convert fsid from hex string to byte array
-    const fsid_bytes = [];
-    // Read the first character of fsid
-    const firstChar = fsid.charAt(0);
-    // This encoding works for European FSID
-    if (firstChar === '9') {
-        for (let i = 0; i < fsid.length; i += 2) {
-            fsid_bytes.push(parseInt(fsid.substr(i, 2), 16));
-        }
+/** Only internal packaged UI pages may invoke privileged operations. */
+api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const base = api.runtime.getURL('');
+  const page = sender.url?.split(/[?#]/)[0];
+  if (sender.id !== api.runtime.id || ![base + 'resolver.html', base + 'options.html'].includes(page)) return false;
+  const requestKey = `${sender.tab?.id ?? 'options'}:${message?.requestId}`;
+  const handle = async () => {
+    const current = await getState();
+    if (message.type === 'resolve' && page === base + 'resolver.html') {
+      if (typeof message.requestId !== 'string' || message.requestId.length > 100) throw new Error('Invalid request ID');
+      requests.get(requestKey)?.abort();
+      const controller = new AbortController();
+      requests.set(requestKey, controller);
+      try {
+        return await current.resolver.resolveFlipnote(message.fsid, message.filename,
+          { signal: controller.signal, retry: message.retry === true });
+      } finally { if (requests.get(requestKey) === controller) requests.delete(requestKey); }
     }
-    // Reverse the byte array
-    const reversed_fsid = fsid_bytes.slice().reverse();
-
-    // Wrap with prefix + trailing zero byte
-    const full_fsid = [prefix_byte, ...reversed_fsid];
-
-    const encoded_fsid = encode_base32_custom(full_fsid).slice(0, 14);
-
-    console.debug(`Encoded FSID: ${encoded_fsid}`);
-}
-function redirectToFlipnoteArchive(details) {
-    const url = new URL(details.url)
-    const path = url.pathname
-    // TODO for future version 
-    // Match /<fsid>@DSi/movie/<flipnotename>
-    const movie = path.match(/^\/([^\/@]+)@DSi\/movie\/([^\/\?]+)(?:\/)?$/)
-    if (movie) {
-        const fsid = movie[1]
-        const flipnotename = movie[2]
-        const kwzname = convert2kwz(flipnotename, fsid)
-        const newFlipnoteUrl = `https://archive.sudomemo.net/${kwzname}`
-        // redirect to user profile temporeraly
-        const newProfileUrl = `https://archive.sudomemo.net/user/${fsid}@DSi`
-        return { redirectUrl: newProfileUrl }
+    if (message.type === 'cancel') { requests.get(requestKey)?.abort(); return { cancelled: true }; }
+    if (message.type === 'clear-cache') {
+      for (const request of requests.values()) request.abort();
+      await current.cache.clear();
+      return { cleared: true };
     }
-
-    // Match /<fsid>@DSi
-    const flipnoteProfile = path.match(/^\/([^\/@]+)@DSi$/)
-    if (flipnoteProfile) {
-        const fsid = flipnoteProfile[1]
-        const newProfileUrl = `https://archive.sudomemo.net/user/${fsid}@DSi`
-        return { redirectUrl: newProfileUrl };
+    if (message.type === 'import-mappings' && page === base + 'options.html') {
+      const database = validateMappingDatabase(message.database);
+      for (const request of requests.values()) request.abort();
+      await current.cache.clear();
+      await storage.set({ importedMappings: { ...database, revision: crypto.randomUUID() } });
+      state = null;
+      return { imported: database.entries.length };
     }
-
-    // No redirect
-    return {};
-}
-
-// Register the listener for both Chrome and Firefox
-const webRequest = (typeof browser !== "undefined" && browser.webRequest) ? browser.webRequest : (typeof chrome !== "undefined" && chrome.webRequest) ? chrome.webRequest : null;
-
-if (webRequest) {
-    webRequest.onBeforeRequest.addListener(
-        redirectToFlipnoteArchive,
-        {
-            urls: [
-                "http://flipnote.hatena.com/*",
-                "http://ugomemo.hatena.ne.jp/*"
-            ],
-            types: ["main_frame"]
-        },
-        ["blocking"]
-    );
-}
+    if (message.type === 'remove-mappings' && page === base + 'options.html') {
+      for (const request of requests.values()) request.abort();
+      await current.cache.clear();
+      await storage.remove('importedMappings');
+      state = null;
+      return { removed: true };
+    }
+    throw new Error('Unsupported request');
+  };
+  handle().then(value => sendResponse({ ok: true, value }), error => sendResponse({ ok: false, error: error.message }));
+  return true;
+});

@@ -1,17 +1,22 @@
 {
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "Flipnote Hatena Redirector",
-  "version": "1.0",
-  "description": "Redirect old Flipnote Hatena URLs to Flipnote Archive",
-  "permissions": [
-    "webRequest",
-    "webRequestBlocking",
-    "http://flipnote.hatena.com/*",
-    "http://ugomemo.hatena.ne.jp/*"
-  ],
-  "background": {
-    "scripts": ["background.js"]
+  "version": "2.0.0",
+  "description": "Restore old Flipnote Hatena links using verified archive mappings.",
+  "permissions": ["declarativeNetRequestWithHostAccess", "storage", "webNavigation"],
+  "host_permissions": ["*://flipnote.hatena.com/*", "*://ugomemo.hatena.ne.jp/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "profiles", "enabled": true, "path": "rules/profiles.json" }]
   },
+  "web_accessible_resources": [{
+    "resources": ["resolver.html"],
+    "matches": ["*://flipnote.hatena.com/*", "*://ugomemo.hatena.ne.jp/*"]
+  }],
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": { "default_title": "Flipnote Hatena Redirector settings", "default_popup": "options.html", "default_icon": "frog.png" },
+  "minimum_chrome_version": "120",
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'" },
   "icons": {
     "32": "frog.png"
   }

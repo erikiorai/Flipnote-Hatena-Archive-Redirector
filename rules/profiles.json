@@ -1,0 +1,191 @@
+[
+  {
+    "id": 1,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/([0159][0-9a-fA-F]{6}0[0-9a-fA-F]{8})@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(01[fF][aA][cC][aA]7[aA]4367[fF][cC]5[fF])@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(03[dD]6[eE]959[eE]2[fF]9[aA]42[dD])@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(03[fF]80445160587[fF][aA])@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(04068426[eE]1008915)@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(092[aA]3[eE][cC]8199[fF][dD]5[dD]5)@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(0[bB]8[dD]56[bB][aA]1[bB][dD]441[bB]8)@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 8,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(0[eE]61[cC]75[cC]9[bB]5[aA][dD]90[bB])@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 9,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://archive.sudomemo.net/user/\\1@DSi"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "flipnote.hatena.com",
+        "ugomemo.hatena.ne.jp"
+      ],
+      "regexFilter": "^https?://[a-z.]+/(14[eE]494[eE]35[aA]443235)@[dD][sS][iI]/?(?:\\?.*)?$",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  }
+]
