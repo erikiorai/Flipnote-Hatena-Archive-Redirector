@@ -1,6 +1,6 @@
 {
   "name": "flipnote-hatena-archive-redirector",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "private": true,
   "type": "module",
   "description": "Accurate, evidence-based redirection of historical Flipnote Hatena links",

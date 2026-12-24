@@ -121,6 +121,10 @@
       if (labels.some(label => /^:d$/i.test(label) || grin.test(label))) return ':D';
     } else if (['SPAN', 'I'].includes(node.tagName)) {
       const text = node.textContent.trim();
+      // Nintendo Life uses an empty Twemoji element with a CSS background image.
+      if (!text && node.childElementCount === 0 && node.classList.contains('twa')
+          && (node.classList.contains('twa-grinning') || labels.some(label => label.toLowerCase() === ':grinning:')))
+        return ':D';
       if (grin.test(text) && node.childElementCount === 0) return ':D';
       if (/emoji|emoticon|smiley/i.test(node.className)
           && labels.some(label => /^:d$/i.test(label)) && (!text || grin.test(text))) return ':D';
@@ -206,5 +210,5 @@
     }
     changed.forEach(scan);
   }).observe(document.body, { childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: ['alt', 'title', 'aria-label', 'data-emoticon', 'data-original', 'data-emoji'] });
+    attributes: true, attributeFilter: ['alt', 'title', 'class', 'aria-label', 'data-emoticon', 'data-original', 'data-emoji'] });
 })();

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.4 — 2026-12-24
+
+- Recover tags containing Nintendo Life's empty `twa-grinning` elements and `:grinning:` titles.
+- Rescan when Twemoji classes are added after insertion; preserve unrelated emoji and line breaks.
+- Add browser regressions using the exact reported HTML rather than an assumed smiley representation.
+
 ## 2.2.3 — 2026-12-24
 
 - Detect tags split across inline formatting and forum smileys that replace the `:D` filename boundary.

@@ -27,8 +27,8 @@ npm run check
 
 Build outputs:
 
-- `dist/flipnote-hatena-redirector-2.2.3-chromium.zip`
-- `dist/flipnote-hatena-redirector-2.2.3-firefox.zip`
+- `dist/flipnote-hatena-redirector-2.2.4-chromium.zip`
+- `dist/flipnote-hatena-redirector-2.2.4-firefox.zip`
 - Unpacked copies in `dist/chromium/` and `dist/firefox/`.
 
 Chrome, Edge and Brave: extract the Chromium ZIP, enable Developer mode on the
@@ -114,6 +114,8 @@ Newly inserted forum posts are scanned too. Code blocks, links and editable
 fields retain their original text. The original tag is retained in a disclosure.
 Tags split by inline formatting or a recognized `:D` smiley are recovered without
 changing surrounding smileys or merging separate paragraphs/posts.
+Nintendo Life's empty `twa-grinning` elements with `:grinning:` titles are
+recognized too, including when their classes are added after insertion.
 
 Visible embeds are checked with a background HEAD request before loading.
 A 200 loads `/watch/embed/<KWZ>`; a 404 shows **This Flipnote was not found**

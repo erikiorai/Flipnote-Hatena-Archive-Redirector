@@ -250,6 +250,8 @@ try {
   const smileyTag = `[flipnote:${smileyFsid}:${smileyPpm}]`;
   const smileySecondTag = `[ugomemo:${smileyFsid}:D22EE7_0910A88591D8E_002]`;
   const smileyFixture = `<p id="smile-img"><em id="before-smile">Before</em> <img id="outside-smile" alt=":D"> [flipnote:${smileyFsid}<img class="smiley" alt=":D">${smileyPpm.slice(1)}] <strong id="after-smile">after</strong> 😀</p>
+    <p id="smile-twemoji">Im a firin my lazor<br>[flipnote:521A426031D22EE7<i title=":grinning:" style="background-image:url(https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f600.svg)" class="twa twa-lg twa-grinning"></i>22EE7_090D789B0645E_001]<i id="outside-twemoji" title=":grinning:" class="twa twa-lg twa-grinning"></i></p>
+    <p id="smile-twemoji-other">[flipnote:${smileyFsid}<i title=":smile:" class="twa twa-lg twa-smile"></i>${smileyPpm.slice(1)}]</p>
     <p id="smile-title">[flipnote:${smileyFsid}<img title=":D">${smileyPpm.slice(1)}]</p>
     <p id="smile-span">[flipnote:${smileyFsid}<span class="emoji" aria-label=":D">😀</span>${smileyPpm.slice(1)}]</p>
     <p id="smile-unicode">[flipnote:${smileyFsid}😀${smileyPpm.slice(1)}]</p>
@@ -264,15 +266,21 @@ try {
     root.innerHTML = ${JSON.stringify(smileyFixture)};
     document.body.append(root);
     window.preservedSmiley = document.getElementById('outside-smile');
+    window.preservedTwemoji = document.getElementById('outside-twemoji');
   })()`, forumSession);
   let repaired;
   for (let attempt = 0; attempt < 50; attempt++) {
-    repaired = await cdp.evaluate(`['smile-img','smile-title','smile-span','smile-unicode','smile-format','smile-second']
+    repaired = await cdp.evaluate(`['smile-img','smile-title','smile-span','smile-unicode','smile-format','smile-second','smile-twemoji']
       .map(id => document.querySelector('#'+id+' .fna-token')?.textContent)`, forumSession);
     if (repaired.every(Boolean)) break;
     await wait(100);
   }
-  assert.deepEqual(repaired, [smileyTag, smileyTag, smileyTag, smileyTag, smileyTag, smileySecondTag]);
+  assert.deepEqual(repaired, [smileyTag, smileyTag, smileyTag, smileyTag, smileyTag, smileySecondTag, smileyTag]);
+  const twemojiPreserved = await cdp.evaluate(`({outside:window.preservedTwemoji === document.getElementById('outside-twemoji'),
+    prefix:document.getElementById('smile-twemoji').firstChild.nodeValue,
+    breaks:document.querySelectorAll('#smile-twemoji br').length,
+    unknown:document.querySelectorAll('#smile-twemoji-other [data-flipnote-archive]').length})`, forumSession);
+  assert.deepEqual(twemojiPreserved, {outside:true, prefix:'Im a firin my lazor', breaks:1, unknown:0});
   const preserved = await cdp.evaluate(`({outside:window.preservedSmiley === document.getElementById('outside-smile'),
     before:document.getElementById('before-smile')?.textContent, after:document.getElementById('after-smile')?.textContent,
     trailing:document.getElementById('smile-img').textContent.endsWith(' 😀'),
@@ -296,6 +304,22 @@ try {
     await wait(100);
   }
   assert.equal(dynamicTag, smileyTag);
+  // Class-only updates can finish Twemoji rendering after its element was inserted.
+  await cdp.evaluate(`(() => {
+    const p = document.createElement('p'); p.id = 'smile-late-class';
+    p.innerHTML = '[flipnote:${smileyFsid}<i id="late-twemoji"></i>${smileyPpm.slice(1)}]';
+    document.getElementById('smileys').append(p);
+  })()`, forumSession);
+  await wait(100);
+  assert.equal(await cdp.evaluate('document.querySelectorAll("#smile-late-class [data-flipnote-archive]").length', forumSession), 0);
+  await cdp.evaluate('document.getElementById("late-twemoji").className="twa twa-lg twa-grinning"', forumSession);
+  let lateClassTag;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    lateClassTag = await cdp.evaluate('document.querySelector("#smile-late-class .fna-token")?.textContent', forumSession);
+    if (lateClassTag) break;
+    await wait(100);
+  }
+  assert.equal(lateClassTag, smileyTag);
   assert.ok(!cdp.errors.some(error => error.interceptionError), JSON.stringify(cdp.errors));
   const report = { browser: version.product, checks: ['MV3 service worker loaded', 'all nine static profile regexes accepted; ruleset enabled',
     'historical movie intercepted', 'experimental candidate rendered', 'supplied pair exact calculated link requires click', 'fully encoded Japanese movie intercepted',
@@ -305,6 +329,7 @@ try {
     'dynamic forum text detected; SAMEORIGIN challenge uses new-tab fallback without loading blocked iframe',
     'code/textarea and surrounding forum text preserved', 'compact styled card; responsive light/dark screenshots',
     'smiley image/span/Unicode and inline formatting repair both reported tags',
+    'exact empty Twemoji grinning element recovered; class-only rendering updates detected',
     'late smiley insertion detected; adjacent emoji/formatting and block boundaries preserved'],
     screenshots: ['resolver-light.png', 'resolver-dark.png', 'forum-card-light.png', 'forum-card-dark.png', 'forum-card-mobile.png'] };
   await writeFile(path.join(root, 'dist/browser-smoke.json'), JSON.stringify(report, null, 2) + '\n');

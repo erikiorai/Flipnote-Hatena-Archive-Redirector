@@ -65,6 +65,8 @@ Real **Edge 159.0.4402.78**, via the packaged Chromium build:
   emoji spans, Unicode grins, inline formatting and later smiley insertion.
   Adjacent emoji and formatting survive; code and cross-paragraph fragments
   remain untouched. Higher-revision detection does not promote an unsupported match.
+  The exact empty `twa-grinning` element reported by the user is covered, along
+  with delayed class updates, preserved line breaks and unrelated Twemoji.
 
 Real **Firefox 162.0.2**, via the packaged Firefox build:
 

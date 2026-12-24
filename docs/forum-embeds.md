@@ -13,6 +13,10 @@ separate posts and paragraphs cannot be combined into an invented match.
 Nintendo Life can replace the separator and leading filename letter `:D` with
 a grin. Recognized image metadata (`alt`, `title`, accessible/emoticon labels),
 emoji spans and literal 😀/😃/😄 are represented as `:D` during matching.
+The actual Nintendo Life markup is an empty `<i class="twa twa-lg twa-grinning"
+title=":grinning:">` with a CSS background image. Its class/shortcode are
+recognized without downloading or inspecting that image. Other Twemoji names
+are left unchanged. Both class and label changes trigger rescanning.
 Only a complete valid tag triggers replacement. DOM ranges remove just that
 tag, preserving adjacent nodes, emoji and formatting. The disclosure contains
 the recovered tag text. Unknown images or smileys are not guessed through.
@@ -100,5 +104,8 @@ image alt/title, emoji spans, Unicode grins, inline formatting and a smiley adde
 between existing text nodes. Adjacent emoji/formatting, code exclusions and
 cross-paragraph rejection are checked. The `_002` name is detected but retains
 the existing unsupported-revision creator fallback. DNS remains blocked; no animation is downloaded.
+The exact reported empty Twemoji markup is a regression fixture, including its
+background-image attribute. Tests preserve its preceding text, `<br>` and an
+adjacent unrelated Twemoji, and check a class applied after element insertion.
 The live forum/player could not be verified through the web tool. These checks
 do not establish live note availability or playback compatibility.
