@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Flipnote Hatena Redirector",
   "version": "2.3.2",
-  "description": "Restore old Flipnote Hatena links using verified archive mappings.",
+  "description": "Redirects legacy Flipnote links to Flipnote archives links, restores embedded Flash content, and supports old forum Flipnote tags.",
   "permissions": ["declarativeNetRequestWithHostAccess", "storage", "webNavigation"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "content_scripts": [{
